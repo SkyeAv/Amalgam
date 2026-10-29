@@ -42,6 +42,12 @@ object StrictYaml {
     value.asInstanceOf[java.lang.Integer].intValue()
   }
 
+  def boolean(fields: Map[String, Any], key: String, context: String): Boolean = {
+    val value = fields(key)
+    require(value.isInstanceOf[java.lang.Boolean], s"$context.$key must be a boolean")
+    value.asInstanceOf[java.lang.Boolean].booleanValue()
+  }
+
   def list(value: Any, context: String): Seq[Any] = {
     require(value.isInstanceOf[java.util.List[_]], s"$context must be a list")
     value.asInstanceOf[java.util.List[_]].asScala.toSeq

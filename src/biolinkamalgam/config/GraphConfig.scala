@@ -2,7 +2,7 @@ package biolinkamalgam.config
 
 /** Reviewed database-neutral graph table layout. Spark types are never inferred from data. */
 object GraphConfig {
-  case class Column(name: String, dataType: String) {
+  case class Column(name: String, dataType: String, nullable: Boolean) {
     require(name.matches("[A-Z][A-Z0-9_]*"), s"invalid graph column: $name")
     require(Set("string", "string_array", "boolean").contains(dataType), s"invalid graph type for $name: $dataType")
   }
@@ -36,8 +36,12 @@ object GraphConfig {
       val fields = StrictYaml.map(raw, Set("name", "directory", "partition_by", "columns"), "graph output")
       val name = StrictYaml.string(fields, "name", "graph output")
       val columns = StrictYaml.list(fields("columns"), s"$name.columns").map { rawColumn =>
-        val column = StrictYaml.map(rawColumn, Set("name", "type"), s"$name column")
-        Column(StrictYaml.string(column, "name", name), StrictYaml.string(column, "type", name))
+        val column = StrictYaml.map(rawColumn, Set("name", "type", "nullable"), s"$name column")
+        Column(
+          StrictYaml.string(column, "name", name),
+          StrictYaml.string(column, "type", name),
+          StrictYaml.boolean(column, "nullable", name)
+        )
       }
       Output(
         name = name,

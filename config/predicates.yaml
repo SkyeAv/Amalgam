@@ -3,6 +3,16 @@
 schema_version: 1
 external_predicates: [oboInOwl:hasDbXref, IAO:0100001]
 mappings:
+  - relation: gene_association
+    predicate: biolink:related_to
+  - relation: dbsnp_reference
+    predicate: oboInOwl:hasDbXref
+  - relation: NCBI_Gene_dbXrefs
+    predicate: oboInOwl:hasDbXref
+  - relation: gene2ensembl
+    predicate: oboInOwl:hasDbXref
+  - relation: NCBI_Taxonomy_parent
+    predicate: biolink:subclass_of
   - relation: is_a
     predicate: biolink:subclass_of
   - relation: part_of

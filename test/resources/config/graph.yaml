@@ -1,4 +1,4 @@
-# Database-neutral graph tables. Column order is part of the public contract.
+# Database-neutral graph tables. Column order and nullability are the public contract.
 # No schema inference: export code resolves these types to explicit Spark StructTypes.
 schema_version: 1
 outputs:
@@ -6,57 +6,36 @@ outputs:
     directory: nodes
     partition_by: CATEGORY
     columns:
-      - name: ID
-        type: string
-      - name: CATEGORY
-        type: string
-      - name: NAME
-        type: string
-      - name: SYNONYMS
-        type: string_array
-      - name: IDENTIFIERS
-        type: string_array
-      - name: TAXA
-        type: string_array
-      - name: SOURCES
-        type: string_array
+      - {name: ID, type: string, nullable: false}
+      - {name: CATEGORY, type: string, nullable: false}
+      - {name: NAME, type: string, nullable: true}
+      - {name: SYNONYMS, type: string_array, nullable: false}
+      - {name: IDENTIFIERS, type: string_array, nullable: false}
+      - {name: TAXA, type: string_array, nullable: false}
+      - {name: SOURCES, type: string_array, nullable: false}
   - name: edges
     directory: edges
     partition_by: PREDICATE
     columns:
-      - name: SUBJECT
-        type: string
-      - name: PREDICATE
-        type: string
-      - name: OBJECT
-        type: string
-      - name: RELATION
-        type: string
-      - name: SOURCES
-        type: string_array
-      - name: DIRECT
-        type: boolean
+      - {name: SUBJECT, type: string, nullable: false}
+      - {name: PREDICATE, type: string, nullable: false}
+      - {name: OBJECT, type: string, nullable: false}
+      - {name: RELATION, type: string, nullable: false}
+      - {name: SOURCES, type: string_array, nullable: false}
+      - {name: DIRECT, type: boolean, nullable: false}
   - name: provenance
     directory: provenance
     partition_by: SOURCE
     columns:
-      - name: ID
-        type: string
-      - name: SOURCE_RECORD
-        type: string
-      - name: SOURCE
-        type: string
-      - name: SOURCE_LICENSE
-        type: string
+      - {name: ID, type: string, nullable: false}
+      - {name: SOURCE_RECORD, type: string, nullable: false}
+      - {name: SOURCE, type: string, nullable: false}
+      - {name: SOURCE_LICENSE, type: string, nullable: false}
   - name: schema
     directory: schema
     partition_by: KIND
     columns:
-      - name: ID
-        type: string
-      - name: KIND
-        type: string
-      - name: PARENTS
-        type: string_array
-      - name: MODEL_VERSION
-        type: string
+      - {name: ID, type: string, nullable: false}
+      - {name: KIND, type: string, nullable: false}
+      - {name: PARENTS, type: string_array, nullable: false}
+      - {name: MODEL_VERSION, type: string, nullable: false}

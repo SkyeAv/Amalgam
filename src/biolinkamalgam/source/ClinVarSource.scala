@@ -13,7 +13,13 @@ class ClinVarSource(file: os.Path) extends SynonymSource("clinvar", priority = 1
   def crossrefs(spark: SparkSession, sample: Option[Long] = None): DataFrame =
     ClinVarSource.crossrefs(sampledRead(spark, file, sample))
 
-  override def transform(raw: DataFrame): DataFrame = {
+  override def transform(raw: DataFrame): DataFrame = ClinVarSource.cliques(raw)
+}
+
+object ClinVarSource {
+  private val Required = Set("VariationID", "Name", "RS# (dbSNP)", "GeneID")
+
+  def cliques(raw: DataFrame): DataFrame = {
     val variants = ClinVarSource.variants(raw)
     val alleles = variants
       .groupBy("curie")
@@ -39,10 +45,6 @@ class ClinVarSource(file: os.Path) extends SynonymSource("clinvar", priority = 1
       .withColumn("identifiers", array(col("leader")))
       .withColumn("identifier_count", lit(1))
   }
-}
-
-object ClinVarSource {
-  private val Required = Set("VariationID", "Name", "RS# (dbSNP)", "GeneID")
 
   def readSummary(spark: SparkSession, file: os.Path): DataFrame = {
     // CSV defaults every field to string. Supply the actual header as an explicit schema, never infer types.

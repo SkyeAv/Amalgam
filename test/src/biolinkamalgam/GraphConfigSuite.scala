@@ -23,12 +23,14 @@ object GraphConfigSuite extends TestSuite {
         original + "unexpected: true\n",
         original.replace("    partition_by: CATEGORY", "    partition_by: 3"),
         original.replace("directory: nodes", "directory: ../nodes"),
-        original.replace("      - name: ID\n", "      - name: ID\n        type: string\n      - name: ID\n"),
-        original
-          .replace("      - name: SYNONYMS\n        type: string_array", "      - name: SYNONYMS\n        type: map"),
         original.replace(
-          "      - name: ID\n        type: string",
-          "      - name: ID\n        type: string\n        bogus: true"
+          "{name: ID, type: string, nullable: false}",
+          "{name: ID, type: string, nullable: false}\n      - {name: ID, type: string, nullable: false}"
+        ),
+        original.replace("type: string_array", "type: map"),
+        original.replace(
+          "{name: ID, type: string, nullable: false}",
+          "{name: ID, type: string, nullable: false, bogus: true}"
         )
       )
       invalid.foreach(yaml => assertThrows[IllegalArgumentException](GraphConfig.parse(yaml)))

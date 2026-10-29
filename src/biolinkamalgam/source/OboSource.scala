@@ -149,7 +149,7 @@ object OboTerms {
 /** Parse on an executor, streaming each file; never collect ontology terms on the driver. Cliques carry only active
   * own-prefix terms; `crossrefs` exposes xref and replaced_by as typed edges (never equivalence).
   */
-class OboSource(file: os.Path, prefix: String, category: String, taxa: Seq[String] = Seq.empty)
+class OboSource(file: os.Path, prefix: String, val category: String, taxa: Seq[String] = Seq.empty)
     extends SynonymSource(s"obo:$prefix", priority = 10) {
   require(prefix.matches("[A-Za-z][A-Za-z0-9_-]*"), s"invalid OBO prefix: $prefix")
 

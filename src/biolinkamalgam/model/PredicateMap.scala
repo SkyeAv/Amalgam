@@ -16,6 +16,11 @@ case class PredicateMap(mappings: Map[String, String], external: Set[String]) {
 object PredicateMap {
   val default: PredicateMap = PredicateMap(
     Map(
+      "gene_association" -> "biolink:related_to",
+      "dbsnp_reference" -> "oboInOwl:hasDbXref",
+      "NCBI_Gene_dbXrefs" -> "oboInOwl:hasDbXref",
+      "gene2ensembl" -> "oboInOwl:hasDbXref",
+      "NCBI_Taxonomy_parent" -> "biolink:subclass_of",
       "is_a" -> "biolink:subclass_of",
       "part_of" -> "biolink:part_of",
       "BFO:0000050" -> "biolink:part_of",
