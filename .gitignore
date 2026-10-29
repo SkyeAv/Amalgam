@@ -2,5 +2,7 @@
 /data/
 /.bsp/
 /.metals/
+__pycache__/
+*.pyc
 
 .ralph/
