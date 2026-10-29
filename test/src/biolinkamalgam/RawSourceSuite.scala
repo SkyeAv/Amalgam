@@ -16,17 +16,18 @@ object RawSourceSuite extends TestSuite {
   private val schemas = GraphSchemas.fromConfig(GraphConfig.load(TestSupport.resource("/config/graph.yaml")))
 
   private def declaration(id: String, parser: String, category: String) = SourceManifest.Source(
-    id,
-    parser,
-    "https://example.org/data",
-    "raw/data",
-    category,
-    Seq.empty,
-    "NCBI-No-Restrictions",
-    "https://example.org/license",
-    "Example upstream",
-    "2026-10-29",
-    "a" * 64
+    id = id,
+    parser = parser,
+    prefix = if (parser == "obo") "TEST" else "",
+    url = "https://example.org/data",
+    path = "raw/data",
+    category = category,
+    taxa = Seq.empty,
+    license = "NCBI-No-Restrictions",
+    licenseUrl = "https://example.org/license",
+    attribution = "Example upstream",
+    reviewedOn = "2026-10-29",
+    sha256 = "a" * 64
   )
 
   private def gzipBytes(path: os.Path, bytes: Array[Byte]): Unit = {

@@ -39,7 +39,7 @@ object GraphSchemas {
       .map { field =>
         val requiredNull = if (field.nullable) lit(false) else col(field.name).isNull
         field.dataType match {
-          case ArrayType(_, false) => requiredNull || exists(col(field.name), value => value.isNull)
+          case ArrayType(_, false) => col(field.name).isNull || exists(col(field.name), value => value.isNull)
           case _                   => requiredNull
         }
       }

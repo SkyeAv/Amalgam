@@ -428,6 +428,31 @@ object Main {
     } finally spark.stop()
   }
 
+  @main def graphRun(
+      rawRoot: String,
+      out: String,
+      sourcesConfig: String = "config/sources.yaml",
+      graphConfig: String = "config/graph.yaml",
+      modelConfig: String = "config/model.yaml",
+      predicateConfig: String = "config/predicates.yaml",
+      master: Option[String] = None,
+      profile: Option[String] = None
+  ): Unit = {
+    val (sparkMaster, conf) = sparkSettings(profile, master)
+    val spark = SparkSupport.session("amalgam-graph", sparkMaster, conf)
+    try
+      graph.GraphPipeline.run(
+        spark,
+        os.Path(rawRoot, os.pwd),
+        os.Path(out, os.pwd),
+        os.Path(sourcesConfig, os.pwd),
+        os.Path(graphConfig, os.pwd),
+        os.Path(modelConfig, os.pwd),
+        os.Path(predicateConfig, os.pwd)
+      )
+    finally spark.stop()
+  }
+
   @main def inventory(
       rawRoot: String = "data",
       sourcesConfig: String = "config/sources.yaml",

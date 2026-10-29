@@ -2,10 +2,14 @@
 # Mixed BABEL outputs are forbidden: their per-name provenance cannot establish compliance.
 # NCBI's policy places no NCBI restrictions on molecular-data reuse but notes possible
 # submitter rights. Preserve the attribution; this is not blanket public-domain certification.
+# NCBI Gene graph ingest requires gene_info plus gene2ensembl. gene_info is not in the
+# local BABEL downloads; GRAPH-005 downloads and pins it. Until then graphRun needs a
+# completed sources config and cannot run against this partial staging manifest.
 schema_version: 1
 sources:
   - id: ncbi_gene_ensembl
     parser: ncbi_gene_ensembl
+    prefix: ''
     url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz
     path: raw/ncbi_gene/gene2ensembl.gz
     category: biolink:Gene
@@ -17,6 +21,7 @@ sources:
     sha256: 77a32d5c65b7d807421b229222aefcddf81e0c247ee256e3fe04c47a6321f326
   - id: clinvar
     parser: clinvar
+    prefix: ''
     url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/variant_summary.txt.gz
     path: raw/clinvar/variant_summary.txt
     category: biolink:SequenceVariant

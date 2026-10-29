@@ -9,6 +9,7 @@ object SourceLicenseSuite extends TestSuite {
   private def entry(license: String) =
     s"""  - id: test_source
        |    parser: obo
+       |    prefix: TEST
        |    url: https://example.org/releases/1/test.obo
        |    path: raw/test.obo
        |    category: biolink:Disease
@@ -68,6 +69,7 @@ object SourceLicenseSuite extends TestSuite {
         document().replace("raw/test.obo", "../test.obo"),
         document().replace("'2026-10-29'", "'not-a-date'"),
         document().replace("parser: obo", "parser: python"),
+        document().replace("    prefix: TEST", "    prefix: 1bad"),
         document().replace("category: biolink:Disease", "category: disease")
       )
       invalid.foreach(yaml => assertThrows[IllegalArgumentException](SourceManifest.parse(yaml)))

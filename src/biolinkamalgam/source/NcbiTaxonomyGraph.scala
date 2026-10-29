@@ -148,7 +148,7 @@ object NcbiTaxonomyGraph {
       )
     val nodes = grouped.select(
       col("id").as("ID"),
-      lit("biolink:OrganismTaxon").as("CATEGORY"),
+      lit(source.category).as("CATEGORY"),
       coalesce(col("scientific"), element_at(col("synonyms"), 1)).as("NAME"),
       col("synonyms").as("SYNONYMS"),
       array(col("id")).as("IDENTIFIERS"),

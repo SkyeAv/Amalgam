@@ -127,7 +127,7 @@ object NcbiGeneGraph {
       .otherwise(element_at(sort_array(col("synonyms")), 1))
     val nodes = valid.select(
       col("id").as("ID"),
-      lit("biolink:Gene").as("CATEGORY"),
+      lit(geneSource.category).as("CATEGORY"),
       name.as("NAME"),
       col("synonyms").as("SYNONYMS"),
       array(col("id")).as("IDENTIFIERS"),

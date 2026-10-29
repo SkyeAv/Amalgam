@@ -14,6 +14,7 @@ object SourceManifest {
   private val Keys = Set(
     "id",
     "parser",
+    "prefix",
     "url",
     "path",
     "category",
@@ -36,10 +37,15 @@ object SourceManifest {
       licenseUrl: String,
       attribution: String,
       reviewedOn: String,
-      sha256: String
+      sha256: String,
+      prefix: String = ""
   ) {
     require(id.matches("[a-z][a-z0-9_]*"), s"invalid source id: $id")
     require(Parsers.contains(parser), s"unsupported source parser for $id: $parser")
+    require(
+      if (parser == "obo") prefix.matches("[A-Za-z][A-Za-z0-9_-]*") else prefix.isEmpty,
+      s"source $id requires an own-prefix for OBO only"
+    )
     StrictYaml.https(url, s"$id.url")
     StrictYaml.relativePath(path, s"$id.path")
     require(category.matches("biolink:[A-Z][A-Za-z0-9]*"), s"invalid category for $id")
@@ -55,7 +61,7 @@ object SourceManifest {
     require(sha256.matches("[a-f0-9]{64}"), s"source $id requires a lowercase SHA-256 content hash")
 
     private[config] def canonical: Seq[String] =
-      Seq(id, parser, url, path, category, license, licenseUrl, attribution, reviewedOn, sha256) ++ taxa.sorted
+      Seq(id, parser, prefix, url, path, category, license, licenseUrl, attribution, reviewedOn, sha256) ++ taxa.sorted
   }
 
   case class Manifest(sources: Seq[Source]) {
@@ -123,7 +129,11 @@ object SourceManifest {
         licenseUrl = StrictYaml.string(fields, "license_url", id),
         attribution = StrictYaml.string(fields, "attribution", id),
         reviewedOn = StrictYaml.string(fields, "reviewed_on", id),
-        sha256 = StrictYaml.string(fields, "sha256", id)
+        sha256 = StrictYaml.string(fields, "sha256", id),
+        prefix = fields("prefix") match {
+          case value: String => value
+          case _             => throw new IllegalArgumentException(s"$id.prefix must be a string")
+        }
       )
     }
     Manifest(sources)

@@ -9,6 +9,12 @@ classes:
     is_a: named thing
   gene:
     is_a: biological entity
+  organism taxon:
+    is_a: named thing
+  sequence variant:
+    is_a: named thing
+  disease:
+    is_a: named thing
 slots:
   related to:
     description: root relation

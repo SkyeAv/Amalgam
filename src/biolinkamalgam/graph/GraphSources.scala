@@ -18,7 +18,7 @@ object GraphSources {
     val cliques = ClinVarSource.cliques(raw)
     val nodes = cliques.select(
       col("leader").as("ID"),
-      col("category").as("CATEGORY"),
+      lit(source.category).as("CATEGORY"),
       col("preferred_name").as("NAME"),
       col("names").as("SYNONYMS"),
       array_distinct(array_union(array(col("leader")), col("identifiers"))).as("IDENTIFIERS"),
