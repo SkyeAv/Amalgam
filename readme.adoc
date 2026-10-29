@@ -18,7 +18,7 @@ NOT done here — downstream consumers (e.g. Tablassert's fullmap DB) own the re
 stemmer.
 
 Source code: https://github.com/SkyeAv/Amalgam[SkyeAv/Amalgam] (public GitHub repository).
-The Scala package and Mill module remain `biolinkamalgam`; existing build commands are unchanged.
+The Scala package and Mill module are `amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
 
 Latest published build: https://huggingface.co/datasets/SkyeAv/amalgam[SkyeAv/amalgam] (public HF
 dataset; snapshot `2026jul22`, 138,885,412 cliques). Publish a fresh run with `make publish`.
@@ -76,17 +76,17 @@ for 80 cores / 187GB.
 [source,bash]
 ----
 # Download a whole BABEL snapshot at once (bulk aria2c, resumable), then build:
-./mill biolinkamalgam.run run --download 2026jul22 --profile wenceslaus \
+./mill amalgam.run run --download 2026jul22 --profile wenceslaus \
   --out out/run1 --snapshot-dir /data/snapshots/2026jul22
 
 # Against an already-downloaded snapshot:
-./mill biolinkamalgam.run run --babel /path/to/snapshot --out out/run1
+./mill amalgam.run run --babel /path/to/snapshot --out out/run1
 
 # Fast iteration: cap raw rows read per source (smoke-test config changes in seconds):
-./mill biolinkamalgam.run run --babel /path/to/snapshot --sample 200000 --out out/sample1
+./mill amalgam.run run --babel /path/to/snapshot --sample 200000 --out out/sample1
 
 # Benchmark the download engines against one URL (evidence for download.yaml):
-./mill biolinkamalgam.run benchDownload --url <big-file-url> --out /tmp/dlbench
+./mill amalgam.run benchDownload --url <big-file-url> --out /tmp/dlbench
 ----
 
 The downloader is pluggable in `config/download.yaml` (`engine: aria2 | jdk-chunked | jdk`), one bulk invocation for
@@ -269,7 +269,7 @@ validation. No large bulk download is started by tests.
 
 === RefSNP projection
 
-`src/biolinkamalgam/source/DbSnpSource.scala` projects every lifecycle partition
+`src/amalgam/source/DbSnpSource.scala` projects every lifecycle partition
 into one compact identity row per rsID plus typed association edges:
 
 - One `status` per record from exactly one snapshot block: active (primary),

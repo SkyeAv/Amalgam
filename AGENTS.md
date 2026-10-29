@@ -9,8 +9,8 @@ Face dataset (`SkyeAv/amalgam`), with one hard invariant:
 
 > Within a given **class × taxon scope**, a synonym belongs to exactly **one** CURIE.
 
-The public source repository is `https://github.com/SkyeAv/Amalgam`. Scala packages and the Mill module
-remain `biolinkamalgam` so existing build commands keep working.
+The public source repository is `https://github.com/SkyeAv/Amalgam`. The Scala package and Mill module are
+`amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
 
 The dataset ships **original strings** with junk filtered out. There is **no stemmer in
 this codebase**: normalization (Porter2, level-one/level-two keys) is owned downstream by
@@ -18,26 +18,26 @@ Tablassert's fullmap. One NLP pipeline, one language — never two.
 
 ## Layout
 
-- `src/biolinkamalgam/schema/Schemas.scala` — explicit StructTypes for every file shape
+- `src/amalgam/schema/Schemas.scala` — explicit StructTypes for every file shape
   read or written. Never use Spark schema inference.
-- `src/biolinkamalgam/config/Config.scala` — loads `config/*.yaml` (taxa, filters,
+- `src/amalgam/config/Config.scala` — loads `config/*.yaml` (taxa, filters,
   promoted prefixes, download, profiles) and owns taxon bucketing.
-- `src/biolinkamalgam/ingest/` — `SnapshotProvider` (remote listing vs fixtures),
+- `src/amalgam/ingest/` — `SnapshotProvider` (remote listing vs fixtures),
   `SnapshotFiles` (split-parts XOR whole-file selection, aria2 leftover exclusion),
   `BulkDownloader` (`aria2` default / `jdk-chunked` / `jdk`; one bulk invocation for the
   whole snapshot, HEAD-based skip of completed files).
-- `src/biolinkamalgam/source/` — `SynonymSource` plugin base, BABEL compendia/synonyms
+- `src/amalgam/source/` — `SynonymSource` plugin base, BABEL compendia/synonyms
   readers, custom TSV/JSONL ontologies, manual `.ndjson` entries (BABEL PR #887 shape,
   priority 0 = overrides), `GtdbSource` (GTDB metadata TSVs, BABEL PR #978 port), and
   `Registry` (lists sources, unions + consolidates by clique leader; lowest-priority
   non-null preferred name wins).
-- `src/biolinkamalgam/transform/` — `NameKey` (strip/clean only — no stemming),
+- `src/amalgam/transform/` — `NameKey` (strip/clean only — no stemming),
   `TermGates` (junk admission gates from filters.yaml), `Filters` (category/prefix/taxon
   drops), `CliqueMerge` (preferred-name clique merging), `Uniqueness` (arbitration).
-- `src/biolinkamalgam/export/` — `Parquet` (single-file binary concat), `Tsv`
+- `src/amalgam/export/` — `Parquet` (single-file binary concat), `Tsv`
   (header-aware concat), `Manifest` (run metrics), `DatasetCard` (HF README.md with
   YAML frontmatter, generated per run).
-- `src/biolinkamalgam/Pipeline.scala` + `Main.scala` — stage orchestration + mainargs
+- `src/amalgam/Pipeline.scala` + `Main.scala` — stage orchestration + mainargs
   CLI (`run`, `bench`, `benchDownload`).
 - `config/` — `taxa.yaml`, `filters.yaml`, `promote_prefixes.yaml`, `download.yaml`,
   `profiles.yaml`. Big, reviewable decisions live here, not in code. Every entry carries
@@ -129,14 +129,14 @@ that by moving directories.
   scalafmt check / apply
 - `make check` — lint + tests (the quality gate)
 - `make test-cluster` — local standalone Spark master+worker, sets
-  `BIOLINKAMALGAM_SPARK_MASTER` (activates ClusterSuite)
+  `AMALGAM_SPARK_MASTER` (activates ClusterSuite)
 
 **This laptop (30GB) cannot run full builds or heavy test shards** — run them on
 wenceslaus (80 cores / 187GB; mill, Spark 4.0.1, aria2 are in its home-manager profile;
 `rebuild` = `home-manager switch --flake /local_raid1/sgoetz/home-manager#sgoetz`).
 Long remote jobs go in tmux (the jump path idle-kills SSH masters). Dev loop: edit
 locally, `rsync -az --delete --exclude out/ --exclude .git/ --exclude data/`
-to `/local_raid1/sgoetz/Code/ISB/BiolinkAmalgam/`, run the gate in tmux.
+to `/local_raid1/sgoetz/Code/ISB/Amalgam/`, run the gate in tmux.
 
 ## Run
 

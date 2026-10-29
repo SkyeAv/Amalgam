@@ -45,6 +45,7 @@ configs:
         publish(self.out, "test/repo", api)
         call = api.upload_folder.call_args.kwargs
         self.assertEqual(call["allow_patterns"], ["README.md", "LICENSE.md", "cliques/gene.parquet", "crossrefs/clinvar.parquet"])
+        self.assertIn("amalgam.parquet", call["delete_patterns"])
         self.assertIn("biolinkamalgam.parquet", call["delete_patterns"])
         self.assertIn("crossrefs/*.parquet", call["delete_patterns"])
 
