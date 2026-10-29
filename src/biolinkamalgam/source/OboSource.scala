@@ -1,10 +1,12 @@
 package biolinkamalgam.source
 
 import org.apache.spark.sql.functions._
-import org.apache.spark.sql.{DataFrame, SparkSession}
+import org.apache.spark.sql.{DataFrame, Row, SparkSession}
 
 /** OBO term semantics: only EXACT synonyms and alt_id aliases are lexical equivalence claims. */
 object OboTerms {
+  case class Relationship(predicate: String, target: String)
+
   case class Term(
       id: String,
       name: Option[String],
@@ -12,7 +14,9 @@ object OboTerms {
       altIds: Seq[String],
       obsolete: Boolean,
       replacedBy: Seq[String],
-      xrefs: Seq[String] = Seq.empty
+      xrefs: Seq[String] = Seq.empty,
+      isA: Seq[String] = Seq.empty,
+      relationships: Seq[Relationship] = Seq.empty
   )
 
   private val SynonymQuoted = """^"((?:\\.|[^"\\])*)"\s+(EXACT|BROAD|NARROW|RELATED)(?:\s.*)?$""".r
@@ -66,6 +70,8 @@ object OboTerms {
             val aliases = scala.collection.mutable.ArrayBuffer.empty[String]
             val replacements = scala.collection.mutable.ArrayBuffer.empty[String]
             val xrefs = scala.collection.mutable.ArrayBuffer.empty[String]
+            val parents = scala.collection.mutable.ArrayBuffer.empty[String]
+            val relationships = scala.collection.mutable.ArrayBuffer.empty[Relationship]
             var obsolete = false
             while (input.hasNext && !input.head.trim.startsWith("[")) {
               val line = input.next()
@@ -93,6 +99,15 @@ object OboTerms {
                     require(Set("true", "false").contains(value), s"invalid is_obsolete: $line")
                     obsolete = value == "true"
                   case "replaced_by" => replacements += value
+                  case "is_a" =>
+                    require(value.matches("[^\\s:]+:[^\\s]+"), s"invalid OBO parent: $line")
+                    parents += value
+                  case "relationship" =>
+                    value.split("\\s+").toSeq match {
+                      case Seq(relation, target) if relation.matches("[^\\s]+") && target.matches("[^\\s:]+:[^\\s]+") =>
+                        relationships += Relationship(relation, target)
+                      case _ => throw new IllegalArgumentException(s"invalid OBO relationship: $line")
+                    }
                   // xref value is "CURIE" optionally followed by a quoted description; keep the CURIE only.
                   case "xref" =>
                     val curie = value.takeWhile(c => !c.isWhitespace)
@@ -112,7 +127,9 @@ object OboTerms {
                   aliases.toSeq.distinct,
                   obsolete,
                   replacements.toSeq.distinct,
-                  xrefs.toSeq.distinct
+                  xrefs.toSeq.distinct,
+                  parents.toSeq.distinct,
+                  relationships.toSeq.distinct
                 )
               )
           }
@@ -152,7 +169,19 @@ class OboSource(file: os.Path, prefix: String, category: String, taxa: Seq[Strin
       require(formatSeen && lines.hasNext, s"not a term-bearing OBO document: $name")
       OboTerms
         .parseTerms(lines, _.toLowerCase(java.util.Locale.ROOT).startsWith(prefixKey))
-        .map(t => org.apache.spark.sql.Row(t.id, t.name.orNull, t.exact, t.altIds, t.obsolete, t.replacedBy, t.xrefs))
+        .map(t =>
+          org.apache.spark.sql.Row(
+            t.id,
+            t.name.orNull,
+            t.exact,
+            t.altIds,
+            t.obsolete,
+            t.replacedBy,
+            t.xrefs,
+            t.isA,
+            t.relationships.map(r => Row(r.predicate, r.target))
+          )
+        )
     }
     import org.apache.spark.sql.types._
     val strings = ArrayType(StringType, containsNull = false)
@@ -166,7 +195,21 @@ class OboSource(file: os.Path, prefix: String, category: String, taxa: Seq[Strin
           StructField("alt_ids", strings, nullable = false),
           StructField("obsolete", BooleanType, nullable = false),
           StructField("replaced_by", strings, nullable = false),
-          StructField("xrefs", strings, nullable = false)
+          StructField("xrefs", strings, nullable = false),
+          StructField("is_a", strings, nullable = false),
+          StructField(
+            "relationships",
+            ArrayType(
+              StructType(
+                Seq(
+                  StructField("relation", StringType, nullable = false),
+                  StructField("target", StringType, nullable = false)
+                )
+              ),
+              containsNull = false
+            ),
+            nullable = false
+          )
         )
       )
     )
@@ -189,6 +232,40 @@ class OboSource(file: os.Path, prefix: String, category: String, taxa: Seq[Strin
       .unionByName(replaced)
       .withColumn("source", lit(name))
       .select("subject", "predicate", "object", "source")
+      .distinct()
+  }
+
+  /** Standardized graph assertions; source relations remain in `relation` for audit. */
+  def graphEdges(
+      spark: SparkSession,
+      predicates: biolinkamalgam.model.PredicateMap,
+      sample: Option[Long] = None
+  ): DataFrame = {
+    val all = terms(spark)
+    val t = sample.fold(all)(n => all.limit(n.toInt))
+    val normalize = udf((relation: String) => predicates.normalize(relation))
+    val base = Seq("subject", "predicate", "object", "relation", "sources", "direct")
+    val parent = t
+      .filter(!col("obsolete"))
+      .select(col("id").as("subject"), explode(col("is_a")).as("object"))
+      .withColumn("relation", lit("is_a"))
+    val relationship = t
+      .filter(!col("obsolete"))
+      .select(col("id").as("subject"), explode(col("relationships")).as("edge"))
+      .select(col("subject"), col("edge.target").as("object"), col("edge.relation").as("relation"))
+    val xref = t.select(col("id").as("subject"), explode(col("xrefs")).as("object")).withColumn("relation", lit("xref"))
+    val replaced = t
+      .filter(col("obsolete"))
+      .select(col("id").as("subject"), explode(col("replaced_by")).as("object"))
+      .withColumn("relation", lit("replaced_by"))
+    Seq(parent, relationship, xref, replaced)
+      .map(
+        _.withColumn("predicate", normalize(col("relation")))
+          .withColumn("sources", array(lit(name)))
+          .withColumn("direct", lit(true))
+          .select(base.map(col): _*)
+      )
+      .reduce(_ unionByName _)
       .distinct()
   }
 

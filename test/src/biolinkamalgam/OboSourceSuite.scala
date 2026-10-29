@@ -42,6 +42,35 @@ object OboSourceSuite extends TestSuite {
       assert(cliques.filter(org.apache.spark.sql.functions.col("preferred_name").isNull).count() == 0)
     }
 
+    test("ontology parents and relationships become standardized graph assertions") {
+      val text = """format-version: 1.4
+                   |[Term]
+                   |id: TEST:7
+                   |name: child
+                   |is_a: TEST:1 ! parent
+                   |relationship: part_of TEST:2
+                   |relationship: BFO:0000050 TEST:3
+                   |""".stripMargin
+      val dir = os.temp.dir()
+      try {
+        val file = dir / "test.obo"
+        os.write(file, text)
+        val source = new OboSource(file, "TEST", "biolink:PhenotypicFeature")
+        val rows = source
+          .graphEdges(spark, biolinkamalgam.model.PredicateMap.default)
+          .collect()
+          .map(r => (r.getString(1), r.getString(2), r.getString(3)))
+          .toSet
+        assert(
+          rows == Set(
+            ("biolink:subclass_of", "TEST:1", "is_a"),
+            ("biolink:part_of", "TEST:2", "part_of"),
+            ("biolink:part_of", "TEST:3", "BFO:0000050")
+          )
+        )
+      } finally os.remove.all(dir)
+    }
+
     test("malformed upstream alt ids are warned and skipped, without discarding the term") {
       val term = OboTerms
         .parseTerms(

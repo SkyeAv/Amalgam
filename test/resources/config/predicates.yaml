@@ -1,0 +1,15 @@
+# Normalize source relations explicitly. Unmapped relations fail instead of becoming equivalence.
+# External predicates are standardized OBO/W3C terms, not invented Biolink predicates.
+schema_version: 1
+external_predicates: [oboInOwl:hasDbXref, IAO:0100001]
+mappings:
+  - relation: is_a
+    predicate: biolink:subclass_of
+  - relation: part_of
+    predicate: biolink:part_of
+  - relation: BFO:0000050
+    predicate: biolink:part_of
+  - relation: xref
+    predicate: oboInOwl:hasDbXref
+  - relation: replaced_by
+    predicate: IAO:0100001
