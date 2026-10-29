@@ -1,0 +1,2 @@
+# Preserve the checksum-pinned upstream model byte for byte.
+**/biolink-model-4.4.4.yaml -whitespace
