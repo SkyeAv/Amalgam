@@ -1,0 +1,34 @@
+# Every entry is active and requires a reviewed license and immutable content hash.
+# Mixed BABEL outputs are forbidden: their per-name provenance cannot establish compliance.
+# NCBI's policy places no NCBI restrictions on molecular-data reuse but notes possible
+# submitter rights. Preserve the attribution; this is not blanket public-domain certification.
+schema_version: 1
+sources:
+  - id: ncbi_gene_ensembl
+    parser: ncbi_gene_ensembl
+    url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz
+    path: raw/ncbi_gene/gene2ensembl.gz
+    category: biolink:Gene
+    taxa: []
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI Gene, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: 77a32d5c65b7d807421b229222aefcddf81e0c247ee256e3fe04c47a6321f326
+  - id: clinvar
+    parser: clinvar
+    url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/variant_summary.txt.gz
+    path: raw/clinvar/variant_summary.txt
+    category: biolink:SequenceVariant
+    taxa: [NCBITaxon:9606]
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI ClinVar and dbSNP, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: 5ca0a0962a9c21643a2d2a84220da682b33c019841ae20cb286290c19d1980ec
+
+# Exclusions are not source declarations and can never produce rows:
+# - GTDB: CC-BY-SA, replaced by reproducible NCBI Taxonomy raw data.
+# - GARD: redistribution terms not verified in this review.
+# - UMLS, DrugBank records, HMDB, KEGG, Orphanet and restricted BABEL products:
+#   restricted or noncommercial terms; do not attempt prefix-only filtering.

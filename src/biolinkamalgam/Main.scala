@@ -428,5 +428,17 @@ object Main {
     } finally spark.stop()
   }
 
+  @main def inventory(
+      rawRoot: String = "data",
+      sourcesConfig: String = "config/sources.yaml",
+      graphConfig: String = "config/graph.yaml"
+  ): Unit = {
+    val sources = config.SourceManifest.load(os.Path(sourcesConfig, os.pwd))
+    val graph = config.GraphConfig.load(os.Path(graphConfig, os.pwd))
+    sources.verifyFiles(os.Path(rawRoot, os.pwd))
+    println(s"verified ${sources.sources.size} licensed raw sources; manifest=${sources.fingerprint}")
+    println(s"validated ${graph.outputs.size} graph output declarations")
+  }
+
   def main(args: Array[String]): Unit = mainargs.ParserForMethods(this).runOrExit(args)
 }
