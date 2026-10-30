@@ -2,7 +2,7 @@ package amalgam.graph
 
 import amalgam.config.{GraphConfig, SourceManifest}
 import amalgam.export.Parquet
-import amalgam.model.BiolinkModel
+import amalgam.model.{BiolinkModel, PredicateMap}
 import org.apache.spark.sql.Row
 import org.apache.spark.sql.functions._
 
@@ -13,7 +13,8 @@ object GraphExport {
       config: GraphConfig.Config,
       sources: SourceManifest.Manifest,
       model: BiolinkModel.Model,
-      out: os.Path
+      out: os.Path,
+      predicates: PredicateMap = PredicateMap.default
   ): Unit = {
     require(!os.exists(out), s"graph output already exists: $out")
     val staging = out / os.up / s".${out.last}.staging-${java.util.UUID.randomUUID()}"
@@ -21,7 +22,9 @@ object GraphExport {
     try {
       val spark = graph.nodes.sparkSession
       val schema = GraphSchemas.fromConfig(config)
-      val rows = model.schemaNodes.map(n => Row(n.id, n.kind, n.parents, n.modelVersion))
+      // External vocabulary has no asserted hierarchy here; never invent Biolink parents.
+      val rows = model.schemaNodes.map(n => Row(n.id, n.kind, n.parents, n.modelVersion)) ++
+        predicates.external.toSeq.sorted.map(id => Row(id, "predicate", Seq.empty[String], "external"))
       val modelFrame = spark.createDataFrame(spark.sparkContext.parallelize(rows), schema("schema"))
       val frames =
         Map("nodes" -> graph.nodes, "edges" -> graph.edges, "provenance" -> graph.provenance, "schema" -> modelFrame)

@@ -31,8 +31,22 @@ object SourceLicenseSuite extends TestSuite {
       assert(manifest.sources.head.taxa.isEmpty)
       assert(manifest.fingerprint.matches("[a-f0-9]{64}"))
       val checkedIn = SourceManifest.load(TestSupport.resource("/config/sources.yaml"))
-      assert(checkedIn.sources.map(_.id) == Seq("ncbi_gene_ensembl", "clinvar"))
-      assert(checkedIn.sources.map(_.sha256).distinct.size == 2)
+      assert(
+        os.read(TestSupport.resource("/config/sources.yaml")) == os.read(
+          TestSupport.repoRoot / "config" / "sources.yaml"
+        )
+      )
+      assert(checkedIn.sources.size == 21)
+      assert(
+        checkedIn.sources.map(_.id).take(4) == Seq("ncbi_gene_info", "ncbi_gene_ensembl", "ncbi_taxonomy", "clinvar")
+      )
+      assert(
+        checkedIn.sources
+          .drop(4)
+          .forall(source => source.parser == "obo" && source.id == s"obo_${source.prefix.toLowerCase}")
+      )
+      assert(checkedIn.sources.map(_.sha256).distinct.size == checkedIn.sources.size)
+      assert(!checkedIn.sources.exists(source => Set("GTDB", "HP", "GARD").contains(source.prefix)))
     }
 
     test("raw inventory verifies every hash and rejects missing or undeclared files") {

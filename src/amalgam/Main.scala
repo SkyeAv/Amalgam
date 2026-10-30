@@ -6,6 +6,7 @@ import amalgam.ingest.{
   Aria2BulkDownloader,
   ChunkedJdkBulkDownloader,
   FixtureSnapshotProvider,
+  GraphDownload,
   JdkBulkDownloader,
   RemoteSnapshotProvider
 }
@@ -426,6 +427,17 @@ object Main {
       edges.unpersist(blocking = false)
       println(s"crossref report: $report (typed associations; high degree is not proof of error)")
     } finally spark.stop()
+  }
+
+  @main def graphDownload(
+      rawRoot: String = "data",
+      sourcesConfig: String = "config/sources.yaml",
+      downloadConfig: String = "config/download.yaml"
+  ): Unit = {
+    val manifest = config.SourceManifest.load(os.Path(sourcesConfig, os.pwd))
+    val engine = GraphDownload.downloader(Config.loadDownload(os.Path(downloadConfig, os.pwd)))
+    val receipts = GraphDownload.run(manifest, os.Path(rawRoot, os.pwd), engine)
+    println(s"downloaded and verified ${manifest.sources.size} sources; receipts=$receipts")
   }
 
   @main def graphRun(

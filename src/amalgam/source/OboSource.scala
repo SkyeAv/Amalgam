@@ -72,6 +72,9 @@ object OboTerms {
             val xrefs = scala.collection.mutable.ArrayBuffer.empty[String]
             val parents = scala.collection.mutable.ArrayBuffer.empty[String]
             val relationships = scala.collection.mutable.ArrayBuffer.empty[Relationship]
+            // Foreign-prefix stanzas are discarded, so their malformed lines must not abort the file. A stanza
+            // without a valid id cannot be classified as foreign, so it still fails closed below.
+            val malformed = scala.collection.mutable.ArrayBuffer.empty[String]
             var obsolete = false
             while (input.hasNext && !input.head.trim.startsWith("[")) {
               val line = input.next()
@@ -84,8 +87,8 @@ object OboTerms {
                     require(id.isEmpty && value.matches("[^\\s:]+:[^\\s]+"), s"invalid or duplicate OBO id: $line")
                     id = Some(value)
                   case "name" =>
-                    require(name.isEmpty, s"duplicate OBO name for $id")
-                    name = Some(unescape(value))
+                    if (name.isEmpty) name = Some(unescape(value))
+                    else malformed += s"duplicate OBO name: $line"
                   case "alt_id" =>
                     if (value.matches("[A-Za-z][A-Za-z0-9_.-]*:[^\\s]+")) aliases += value
                     else System.err.println(s"[obo] skipping malformed alt_id for ${id.getOrElse("unknown")}: $value")
@@ -93,20 +96,26 @@ object OboTerms {
                     value match {
                       case SynonymQuoted(text, "EXACT") => exact += unescape(text)
                       case SynonymQuoted(_, _)          => ()
-                      case _ => throw new IllegalArgumentException(s"invalid OBO synonym: $line")
+                      case _                            => malformed += s"invalid OBO synonym: $line"
                     }
                   case "is_obsolete" =>
-                    require(Set("true", "false").contains(value), s"invalid is_obsolete: $line")
-                    obsolete = value == "true"
-                  case "replaced_by" => replacements += value
+                    if (Set("true", "false").contains(value)) obsolete = value == "true"
+                    else malformed += s"invalid is_obsolete: $line"
+                  case "replaced_by" =>
+                    // Some releases quote the target ('TO:0000495'); strip quotes, warn on anything else.
+                    val target = value.stripPrefix("'").stripSuffix("'")
+                    if (target.matches("[A-Za-z][A-Za-z0-9_.-]*:[^\\s/]+")) replacements += target
+                    else
+                      System.err.println(s"[obo] skipping malformed replaced_by for ${id.getOrElse("unknown")}: $value")
                   case "is_a" =>
-                    require(value.matches("[^\\s:]+:[^\\s]+"), s"invalid OBO parent: $line")
-                    parents += value
+                    // Parents must be CURIEs; an IRI parent on an own term fails closed rather than shipping raw.
+                    if (value.matches("[A-Za-z][A-Za-z0-9_.-]*:[^\\s/]+")) parents += value
+                    else malformed += s"invalid OBO parent: $line"
                   case "relationship" =>
                     value.split("\\s+").toSeq match {
                       case Seq(relation, target) if relation.matches("[^\\s]+") && target.matches("[^\\s:]+:[^\\s]+") =>
                         relationships += Relationship(relation, target)
-                      case _ => throw new IllegalArgumentException(s"invalid OBO relationship: $line")
+                      case _ => malformed += s"invalid OBO relationship: $line"
                     }
                   // xref value is "CURIE" optionally followed by a quoted description; keep the CURIE only.
                   case "xref" =>
@@ -117,6 +126,7 @@ object OboTerms {
               }
             }
             require(id.isDefined, "OBO Term stanza has no id")
+            if (id.exists(idFilter)) malformed.headOption.foreach(error => throw new IllegalArgumentException(error))
             pending = id
               .filter(idFilter)
               .map(i =>
@@ -235,6 +245,25 @@ class OboSource(file: os.Path, prefix: String, val category: String, taxa: Seq[S
       .distinct()
   }
 
+  private def relationshipTargets(t: DataFrame, ignored: Seq[String]): DataFrame = t
+    .filter(!col("obsolete"))
+    .select(col("id").as("subject"), explode(col("relationships")).as("edge"))
+    .select(col("subject"), col("edge.target").as("object"), col("edge.relation").as("relation"))
+    .filter(!col("relation").isin(ignored: _*))
+
+  /** Relationship targets in a declared IRI namespace whose local id is malformed (e.g. `ncbigene/None`). They cannot
+    * become CURIEs, so `graphEdges` omits them; this frame makes those omissions auditable instead of silent. `is_a`
+    * and `replaced_by` targets are CURIE-validated at parse time and never reach this path.
+    */
+  def droppedRelationshipTargets(terms: DataFrame, predicates: amalgam.model.PredicateMap): DataFrame = {
+    val unresolved =
+      udf((value: String) => value.contains("://") && predicates.resolveTarget(value, strict = true).isEmpty)
+    relationshipTargets(terms, predicates.ignored.toSeq)
+      .filter(unresolved(col("object")))
+      .select("subject", "relation", "object")
+      .distinct()
+  }
+
   /** Standardized graph assertions; source relations remain in `relation` for audit. */
   def graphEdges(
       spark: SparkSession,
@@ -244,23 +273,29 @@ class OboSource(file: os.Path, prefix: String, val category: String, taxa: Seq[S
     val all = terms(spark)
     val t = sample.fold(all)(n => all.limit(n.toInt))
     val normalize = udf((relation: String) => predicates.normalize(relation))
+    // Relationship targets must resolve (undeclared IRIs fail); xref web links are not identifiers and drop.
+    val relationTarget = udf((value: String) => predicates.resolveTarget(value, strict = true).orNull)
+    val xrefTarget = udf((value: String) => predicates.resolveTarget(value, strict = false).orNull)
+    val ignored = predicates.ignored.toSeq
     val base = Seq("subject", "predicate", "object", "relation", "sources", "direct")
     val parent = t
       .filter(!col("obsolete"))
       .select(col("id").as("subject"), explode(col("is_a")).as("object"))
       .withColumn("relation", lit("is_a"))
-    val relationship = t
-      .filter(!col("obsolete"))
-      .select(col("id").as("subject"), explode(col("relationships")).as("edge"))
-      .select(col("subject"), col("edge.target").as("object"), col("edge.relation").as("relation"))
-    val xref = t.select(col("id").as("subject"), explode(col("xrefs")).as("object")).withColumn("relation", lit("xref"))
+    val relationship = relationshipTargets(t, ignored)
+      .withColumn("object", relationTarget(col("object")))
+    val xref = t
+      .select(col("id").as("subject"), explode(col("xrefs")).as("object"))
+      .withColumn("object", xrefTarget(col("object")))
+      .withColumn("relation", lit("xref"))
     val replaced = t
       .filter(col("obsolete"))
       .select(col("id").as("subject"), explode(col("replaced_by")).as("object"))
       .withColumn("relation", lit("replaced_by"))
     Seq(parent, relationship, xref, replaced)
       .map(
-        _.withColumn("predicate", normalize(col("relation")))
+        _.filter(col("object").isNotNull)
+          .withColumn("predicate", normalize(col("relation")))
           .withColumn("sources", array(lit(name)))
           .withColumn("direct", lit(true))
           .select(base.map(col): _*)

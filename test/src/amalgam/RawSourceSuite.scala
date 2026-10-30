@@ -15,20 +15,21 @@ object RawSourceSuite extends TestSuite {
   private val spark = TestSupport.spark
   private val schemas = GraphSchemas.fromConfig(GraphConfig.load(TestSupport.resource("/config/graph.yaml")))
 
-  private def declaration(id: String, parser: String, category: String) = SourceManifest.Source(
-    id = id,
-    parser = parser,
-    prefix = if (parser == "obo") "TEST" else "",
-    url = "https://example.org/data",
-    path = "raw/data",
-    category = category,
-    taxa = Seq.empty,
-    license = "NCBI-No-Restrictions",
-    licenseUrl = "https://example.org/license",
-    attribution = "Example upstream",
-    reviewedOn = "2026-10-29",
-    sha256 = "a" * 64
-  )
+  private def declaration(id: String, parser: String, category: String, taxa: Seq[String] = Seq.empty) =
+    SourceManifest.Source(
+      id = id,
+      parser = parser,
+      prefix = if (parser == "obo") "TEST" else "",
+      url = "https://example.org/data",
+      path = "raw/data",
+      category = category,
+      taxa = taxa,
+      license = "NCBI-No-Restrictions",
+      licenseUrl = "https://example.org/license",
+      attribution = "Example upstream",
+      reviewedOn = "2026-10-29",
+      sha256 = "a" * 64
+    )
 
   private def gzipBytes(path: os.Path, bytes: Array[Byte]): Unit = {
     val stream = new GZIPOutputStream(java.nio.file.Files.newOutputStream(path.toNIO))
@@ -227,12 +228,16 @@ object RawSourceSuite extends TestSuite {
         )
         val projection = GraphSources.obo(
           new OboSource(file, "TEST", "biolink:Disease"),
-          declaration("test_obo", "obo", "biolink:Disease"),
+          declaration("test_obo", "obo", "biolink:Disease", Seq("NCBITaxon:9606")),
           spark,
           amalgam.model.PredicateMap.default
         )
         GraphSchemas.require(projection, schemas)
         assert(projection.nodes.count() == 2)
+        assert(
+          projection.nodes.select("TAXA").distinct().collect().map(_.getSeq[String](0).toList).toList ==
+            List(List("NCBITaxon:9606"))
+        )
         assert(projection.edges.count() == 1)
         assert(projection.edges.head().getAs[String]("PREDICATE") == "biolink:subclass_of")
         assert(projection.provenance.count() == 3)

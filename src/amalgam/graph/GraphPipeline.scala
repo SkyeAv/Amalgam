@@ -56,6 +56,6 @@ object GraphPipeline {
       }
     val graph = GraphAssembly(genes ++ remaining, sources)
     GraphValidate(graph, config, sources, model, predicates)
-    GraphExport.write(graph, config, sources, model, out)
+    GraphExport.write(graph, config, sources, model, out, predicates)
   }
 }

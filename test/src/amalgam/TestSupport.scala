@@ -19,6 +19,13 @@ object TestSupport {
   }
 
   lazy val miniSnapshot: os.Path = resource("/snapshots/mini")
+
+  /** Checkout root, for tests that validate production configs. Fails if resources are not on disk. */
+  lazy val repoRoot: os.Path = {
+    val root = resource("/config/sources.yaml") / os.up / os.up / os.up / os.up
+    require(os.exists(root / "build.mill"), s"cannot locate repository root from test resources: $root")
+    root
+  }
   lazy val customDir: os.Path = resource("/custom")
   lazy val gtdbDir: os.Path = resource("/gtdb")
   lazy val taxaConfig: os.Path = resource("/config/taxa.yaml")

@@ -71,6 +71,113 @@ object OboSourceSuite extends TestSuite {
       } finally os.remove.all(dir)
     }
 
+    test("real-release relation shapes: ignored annotations, IRI genes, foreign stanzas, quoted replacements") {
+      val model = amalgam.model.BiolinkModel.parse(os.read(TestSupport.resource("/model/mini.yaml")))
+      val predicates = amalgam.model.PredicateMap.load(TestSupport.resource("/config/predicates.yaml"), model)
+      val text = """format-version: 1.2
+                   |[Term]
+                   |id: IAO:8000018
+                   |relationship: seeAlso 6.2
+                   |[Term]
+                   |id: TEST:1
+                   |name: disease
+                   |is_a: TEST:0
+                   |relationship: excluded_subClassOf TEST:9
+                   |relationship: curated_content_resource https://example.org/kb/TEST:1
+                   |relationship: has_material_basis_in_germline_mutation_in http://identifiers.org/hgnc/1100
+                   |relationship: has_material_basis_in_germline_mutation_in http://identifiers.org/ncbigene/None
+                   |relationship: disease_triggers TEST:3
+                   |xref: https://example.org/page
+                   |xref: OMIM:100100
+                   |[Term]
+                   |id: TEST:2
+                   |is_obsolete: true
+                   |replaced_by: 'TEST:1'
+                   |""".stripMargin
+      val dir = os.temp.dir()
+      try {
+        val file = dir / "test.obo"
+        os.write(file, text)
+        val rows = new OboSource(file, "TEST", "biolink:Disease")
+          .graphEdges(spark, predicates)
+          .collect()
+          .map(r => (r.getString(0), r.getString(1), r.getString(2), r.getString(3)))
+          .toSet
+        assert(
+          rows == Set(
+            ("TEST:1", "biolink:subclass_of", "TEST:0", "is_a"),
+            ("TEST:1", "RO:0004003", "HGNC:1100", "has_material_basis_in_germline_mutation_in"),
+            ("TEST:1", "MONDO:disease_triggers", "TEST:3", "disease_triggers"),
+            ("TEST:1", "oboInOwl:hasDbXref", "OMIM:100100", "xref"),
+            ("TEST:2", "IAO:0100001", "TEST:1", "replaced_by")
+          )
+        )
+        // excluded_subClassOf is a negative assertion and must never surface as subclass_of TEST:9.
+        assert(!rows.exists(_._3 == "TEST:9"))
+        val auditSource = new OboSource(file, "TEST", "biolink:Disease")
+        val dropped = auditSource
+          .droppedRelationshipTargets(auditSource.terms(spark), predicates)
+          .collect()
+          .map(r => (r.getString(0), r.getString(1), r.getString(2)))
+          .toSet
+        assert(
+          dropped == Set(
+            ("TEST:1", "has_material_basis_in_germline_mutation_in", "http://identifiers.org/ncbigene/None")
+          )
+        )
+        // Parent IRIs fail closed on own terms; trailing {source="https://..."} modifiers are stripped and harmless.
+        val withModifier = OboTerms
+          .parseTerms(
+            "[Term]\nid: TEST:10\nis_a: TEST:1 {source=\"https://orcid.org/0000\"} ! parent\n".linesIterator,
+            _.startsWith("TEST:")
+          )
+          .next()
+        assert(withModifier.isA == Seq("TEST:1"))
+        assertThrows[IllegalArgumentException](
+          OboTerms
+            .parseTerms(
+              "[Term]\nid: TEST:11\nis_a: http://identifiers.org/ncbigene/None\n".linesIterator,
+              _.startsWith("TEST:")
+            )
+            .toList
+        )
+        // IRI replacements are not CURIEs: warned and skipped, never shipped raw.
+        val iriReplacement = OboTerms
+          .parseTerms(
+            "[Term]\nid: TEST:12\nis_obsolete: true\nreplaced_by: http://purl.obolibrary.org/obo/FOODON_00001002\n".linesIterator,
+            _.startsWith("TEST:")
+          )
+          .next()
+        assert(iriReplacement.replacedBy.isEmpty)
+        // An id-less stanza cannot be classified as foreign, so it fails closed.
+        assertThrows[IllegalArgumentException](
+          OboTerms.parseTerms("[Term]\nname: no id\n".linesIterator, _.startsWith("TEST:")).toList
+        )
+
+        val undeclared = dir / "undeclared.obo"
+        os.write(
+          undeclared,
+          "format-version: 1.2\n[Term]\nid: TEST:5\nrelationship: disease_triggers http://example.org/x/1\n"
+        )
+        assertThrows[org.apache.spark.SparkException](
+          new OboSource(undeclared, "TEST", "biolink:Disease").graphEdges(spark, predicates).count()
+        )
+        val ownMalformed = dir / "own.obo"
+        os.write(ownMalformed, "format-version: 1.2\n[Term]\nid: TEST:6\nrelationship: seeAlso 6.2\n")
+        assertThrows[org.apache.spark.SparkException](
+          new OboSource(ownMalformed, "TEST", "biolink:Disease").terms(spark).count()
+        )
+        // Foreign imports with duplicate names or bad parents are skipped; the same defect on an own term fails.
+        val foreign = "[Term]\nid: GO:1\nname: a\nname: b\nis_a: bad\nsynonym: unquoted EXACT []\n"
+        val tolerated =
+          OboTerms.parseTerms((foreign + "[Term]\nid: TEST:8\nname: ok\n").linesIterator, _.startsWith("TEST:"))
+        assert(tolerated.map(_.id).toList == List("TEST:8"))
+        assertThrows[IllegalArgumentException](
+          OboTerms.parseTerms(foreign.replace("GO:1", "TEST:9").linesIterator, _.startsWith("TEST:")).toList
+        )
+      } finally os.remove.all(dir)
+    }
+
     test("malformed upstream alt ids are warned and skipped, without discarding the term") {
       val term = OboTerms
         .parseTerms(

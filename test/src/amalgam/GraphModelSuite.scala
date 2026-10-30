@@ -46,6 +46,30 @@ object GraphModelSuite extends TestSuite {
       assertThrows[IllegalArgumentException](predicates.normalize("related_to"))
       val invalid = os.read(TestSupport.resource("/config/predicates.yaml")).replace("biolink:part_of", "biolink:name")
       assertThrows[IllegalArgumentException](PredicateMap.parse(invalid, model))
+
+      // The production map must validate against pinned Biolink 4.4.4 and match the test copy outside Biolink.
+      val pinned = BiolinkModel.loadPinned(TestSupport.resource("/config/model.yaml"))
+      val production = PredicateMap.load(TestSupport.repoRoot / "config" / "predicates.yaml", pinned)
+      assert(production.normalize("disease_responds_to") == "biolink:treated_by")
+      assert(production.normalize("has_material_basis_in_germline_mutation_in") == "RO:0004003")
+      assert(production.isIgnored("excluded_subClassOf"))
+      assert(production.external == predicates.external)
+      assert(production.ignored == predicates.ignored)
+      assert(production.iriPrefixes == predicates.iriPrefixes)
+      assert(predicates.mappings.toSet.subsetOf(production.mappings.toSet))
+      assert((production.mappings -- predicates.mappings.keySet).values.forall(_.startsWith("biolink:")))
+      assert(production.resolveTarget("http://identifiers.org/hgnc/1100", strict = true).contains("HGNC:1100"))
+      assert(production.resolveTarget("http://identifiers.org/ncbigene/None", strict = true).isEmpty)
+      assert(production.resolveTarget("https://example.org/x", strict = false).isEmpty)
+      assertThrows[IllegalArgumentException](production.resolveTarget("https://example.org/x", strict = true))
+      val unusedExternal = os
+        .read(TestSupport.repoRoot / "config" / "predicates.yaml")
+        .replace("external_predicates:\n", "external_predicates:\n  - RO:9999999\n")
+      assertThrows[IllegalArgumentException](PredicateMap.parse(unusedExternal, pinned))
+      val ignoredAndMapped = os
+        .read(TestSupport.repoRoot / "config" / "predicates.yaml")
+        .replace("ignored_relations:\n", "ignored_relations:\n  - is_a\n")
+      assertThrows[IllegalArgumentException](PredicateMap.parse(ignoredAndMapped, pinned))
     }
 
     test("closure preserves direct edges and derives only transitive inheritance") {

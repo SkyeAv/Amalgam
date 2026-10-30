@@ -49,9 +49,10 @@ object GraphAssembly {
     )
     val stubs = endpointSources
       .join(sourceNodes.select("ID"), Seq("ID"), "left_anti")
-      .join(licenseFrame, Seq("SOURCE"))
+      .join(licenseFrame.select("SOURCE"), Seq("SOURCE"))
       .groupBy("ID")
-      .agg(sort_array(collect_list("SOURCE")).as("SOURCES"), min("LICENSE").as("LICENSE"))
+      // Licenses are attributed per source in provenance; a node row never picks one governing license.
+      .agg(sort_array(collect_list("SOURCE")).as("SOURCES"))
       .select(
         col("ID"),
         lit("biolink:NamedThing").as("CATEGORY"),

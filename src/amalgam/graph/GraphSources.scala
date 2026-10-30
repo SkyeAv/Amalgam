@@ -42,6 +42,15 @@ object GraphSources {
   def obo(source: OboSource, declaration: Source, spark: SparkSession, predicates: PredicateMap): GraphProjection = {
     require(declaration.parser == "obo" && source.category == declaration.category, "incorrect OBO declaration")
     val terms = source.terms(spark)
+    val dropped = source.droppedRelationshipTargets(terms, predicates).cache()
+    val droppedCount = dropped.count()
+    if (droppedCount > 0) {
+      val examples = dropped.orderBy("subject", "relation", "object").limit(5).collect().map(_.mkString(" "))
+      System.err.println(
+        s"[obo] ${declaration.id}: dropped $droppedCount relationship(s) with malformed declared-IRI targets; e.g. ${examples.mkString("; ")}"
+      )
+    }
+    dropped.unpersist()
     val ids = array_distinct(array_union(array(col("id")), col("alt_ids")))
     val nodes = terms.select(
       col("id").as("ID"),
@@ -51,7 +60,7 @@ object GraphSources {
         .otherwise(array_union(array(col("name")), col("exact")))
         .as("SYNONYMS"),
       ids.as("IDENTIFIERS"),
-      array().cast("array<string>").as("TAXA"),
+      typedLit(declaration.taxa).as("TAXA"),
       array(lit(declaration.id)).as("SOURCES")
     )
     val edges = source

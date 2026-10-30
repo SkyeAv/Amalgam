@@ -26,7 +26,14 @@ object GraphExportSuite extends TestSuite {
         assert(spark.read.parquet((out / "nodes").toString).count() == 2)
         assert(spark.read.parquet((out / "edges").toString).count() == 1)
         assert(spark.read.parquet((out / "provenance").toString).count() == 2)
-        assert(spark.read.parquet((out / "schema").toString).count() > 0)
+        val exportedSchema = spark.read.parquet((out / "schema").toString)
+        assert(
+          exportedSchema
+            .count() == GraphValidateSuite.model.schemaNodes.size + amalgam.model.PredicateMap.default.external.size
+        )
+        val external = exportedSchema.filter(org.apache.spark.sql.functions.col("MODEL_VERSION") === "external")
+        assert(external.select("ID").collect().map(_.getString(0)).toSet == amalgam.model.PredicateMap.default.external)
+        assert(external.collect().forall(_.getAs[scala.collection.Seq[String]]("PARENTS").isEmpty))
         assertThrows[IllegalArgumentException](
           GraphExport.write(
             GraphValidateSuite.fixture,
