@@ -19,6 +19,9 @@ object GraphExportSuite extends TestSuite {
           GraphValidateSuite.model,
           out
         )
+        assert(os.exists(out / "nodes" / "gene.parquet"))
+        assert(os.exists(out / "edges" / "subclass_of.parquet"))
+        assert(!os.exists(out / "nodes" / "biolink_gene.parquet"))
         assert(os.exists(out / "run_manifest.json"))
         assert(os.exists(out / "LICENSE.md"))
         assert(os.read(out / "LICENSE.md").contains("does not replace upstream content terms"))

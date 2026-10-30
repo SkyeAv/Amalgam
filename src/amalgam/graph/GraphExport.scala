@@ -30,7 +30,11 @@ object GraphExport {
         Map("nodes" -> graph.nodes, "edges" -> graph.edges, "provenance" -> graph.provenance, "schema" -> modelFrame)
       val counts = config.outputs.map { output =>
         val frame = frames(output.name)
-        val split = lower(regexp_replace(col(output.partitionBy), "[^A-Za-z0-9]+", "_"))
+        val split = regexp_replace(
+          lower(regexp_replace(col(output.partitionBy), "[^A-Za-z0-9]+", "_")),
+          "^biolink_",
+          ""
+        )
         val started = System.nanoTime()
         Parquet.writePartitioned(
           frame.withColumn("__split", split),
