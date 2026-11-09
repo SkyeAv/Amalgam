@@ -132,6 +132,7 @@ object NcbiGeneGraph {
       col("synonyms").as("SYNONYMS"),
       array(col("id")).as("IDENTIFIERS"),
       array(col("taxon")).as("TAXA"),
+      lit(null).cast("string").as("RANK"),
       array(lit(geneSource.id)).as("SOURCES")
     )
     val xrefEdges = valid

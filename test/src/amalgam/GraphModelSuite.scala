@@ -21,7 +21,7 @@ object GraphModelSuite extends TestSuite {
       assertThrows[IllegalArgumentException](mini.requireCategory("biolink:Missing"))
       assertThrows[IllegalArgumentException](mini.requirePredicate("biolink:name"))
       val pinned = BiolinkModel.loadPinned(TestSupport.resource("/config/model.yaml"))
-      assert(pinned.version == "4.4.4")
+      assert(pinned.version == "4.4.6")
       pinned.requirePredicate("biolink:subclass_of")
       pinned.requirePredicate("biolink:part_of")
     }
@@ -31,7 +31,7 @@ object GraphModelSuite extends TestSuite {
       try {
         val cfg = dir / "model.yaml"
         os.write(cfg, os.read(TestSupport.resource("/config/model.yaml")))
-        os.write(dir / "biolink-model-4.4.4.yaml", "version: 4.4.4\n")
+        os.write(dir / "biolink-model-4.4.6.yaml", "version: 4.4.6\n")
         assertThrows[IllegalArgumentException](BiolinkModel.loadPinned(cfg))
         val bad = os.read(TestSupport.resource("/model/mini.yaml")).replace("is_a: entity", "is_a: missing")
         assertThrows[IllegalArgumentException](BiolinkModel.parse(bad))
@@ -47,7 +47,7 @@ object GraphModelSuite extends TestSuite {
       val invalid = os.read(TestSupport.resource("/config/predicates.yaml")).replace("biolink:part_of", "biolink:name")
       assertThrows[IllegalArgumentException](PredicateMap.parse(invalid, model))
 
-      // The production map must validate against pinned Biolink 4.4.4 and match the test copy outside Biolink.
+      // The production map must validate against pinned Biolink 4.4.6 and match the test copy outside Biolink.
       val pinned = BiolinkModel.loadPinned(TestSupport.resource("/config/model.yaml"))
       val production = PredicateMap.load(TestSupport.repoRoot / "config" / "predicates.yaml", pinned)
       assert(production.normalize("disease_responds_to") == "biolink:treated_by")

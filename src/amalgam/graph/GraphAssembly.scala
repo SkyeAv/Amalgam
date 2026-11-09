@@ -25,6 +25,7 @@ object GraphAssembly {
         sort_array(array_distinct(flatten(collect_list("SYNONYMS")))).as("SYNONYMS"),
         sort_array(array_distinct(flatten(collect_list("IDENTIFIERS")))).as("IDENTIFIERS"),
         sort_array(array_distinct(flatten(collect_list("TAXA")))).as("TAXA"),
+        min(col("RANK")).as("RANK"),
         sort_array(array_distinct(flatten(collect_list("SOURCES")))).as("SOURCES")
       )
       .localCheckpoint(eager = true)
@@ -60,6 +61,7 @@ object GraphAssembly {
         array().cast("array<string>").as("SYNONYMS"),
         array(col("ID")).as("IDENTIFIERS"),
         array().cast("array<string>").as("TAXA"),
+        lit(null).cast("string").as("RANK"),
         col("SOURCES")
       )
     val nodes = sourceNodes.unionByName(stubs).localCheckpoint(eager = true)

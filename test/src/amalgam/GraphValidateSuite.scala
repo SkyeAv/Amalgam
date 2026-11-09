@@ -33,18 +33,53 @@ object GraphValidateSuite extends TestSuite {
   )
 
   def fixture: GraphProjection = {
-    val schemas = GraphSchemas.fromConfig(config)
+    val schemas = GraphSchemas.source
     def frame(name: String, rows: Seq[Row]) = spark.createDataFrame(spark.sparkContext.parallelize(rows), schemas(name))
     GraphProjection(
       frame(
         "nodes",
         Seq(
-          Row("TEST:1", "biolink:Gene", "one", Seq("one"), Seq("TEST:1"), Seq.empty[String], Seq("test")),
-          Row("TEST:2", "biolink:Gene", "two", Seq("two"), Seq("TEST:2"), Seq.empty[String], Seq("test"))
+          Row(
+            "TEST:1",
+            "biolink:Gene",
+            "one",
+            Seq("One", "one"),
+            Seq("TEST:1"),
+            Seq("NCBITaxon:9606"),
+            null,
+            Seq("test")
+          ),
+          Row(
+            "TEST:2",
+            "biolink:Gene",
+            "two",
+            Seq("two"),
+            Seq("TEST:2"),
+            Seq("NCBITaxon:9606"),
+            null,
+            Seq("test")
+          ),
+          Row(
+            "NCBITaxon:9606",
+            "biolink:OrganismTaxon",
+            "Homo sapiens",
+            Seq("Homo sapiens"),
+            Seq("NCBITaxon:9606"),
+            Seq("NCBITaxon:9606"),
+            "species",
+            Seq("test")
+          )
         )
       ),
       frame("edges", Seq(Row("TEST:1", "biolink:subclass_of", "TEST:2", "is_a", Seq("test"), true))),
-      frame("provenance", Seq(Row("TEST:1", "TEST:1", "test", "CC0-1.0"), Row("TEST:2", "TEST:2", "test", "CC0-1.0")))
+      frame(
+        "provenance",
+        Seq(
+          Row("TEST:1", "TEST:1", "test", "CC0-1.0"),
+          Row("TEST:2", "TEST:2", "test", "CC0-1.0"),
+          Row("NCBITaxon:9606", "NCBITaxon:9606", "test", "CC0-1.0")
+        )
+      )
     )
   }
 

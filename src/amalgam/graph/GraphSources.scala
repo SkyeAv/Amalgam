@@ -23,6 +23,7 @@ object GraphSources {
       col("names").as("SYNONYMS"),
       array_distinct(array_union(array(col("leader")), col("identifiers"))).as("IDENTIFIERS"),
       col("taxa").as("TAXA"),
+      lit(null).cast("string").as("RANK"),
       array(lit(source.id)).as("SOURCES")
     )
     val normalize = udf((relation: String) => predicates.normalize(relation))
@@ -61,6 +62,7 @@ object GraphSources {
         .as("SYNONYMS"),
       ids.as("IDENTIFIERS"),
       typedLit(declaration.taxa).as("TAXA"),
+      lit(null).cast("string").as("RANK"),
       array(lit(declaration.id)).as("SOURCES")
     )
     val edges = source

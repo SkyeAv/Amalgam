@@ -1,0 +1,120 @@
+schema_version: 1
+vertex_rules:
+  category: { predicate: has-category, target: category-vertex }
+  preferred_name: { predicate: has-name, target: literal }
+  synonyms: { predicate: has-synonym, target: literal, one_edge_per_value: true }
+  definitions: { predicate: has-definition, target: literal, one_edge_per_category_or_predicate: true }
+  taxon: { predicate: in-taxon, target: taxon-vertex }
+taxa:
+  limit: 25
+  selection: tablassert-experimental-taxa-order
+  filter_genes: true
+  filter_taxon_vertices: true
+  drop_incident_edges: true
+source_predicates:
+  - { id: BFO:0000054, name: realized-in }
+  - { id: FBdv:00018001, name: substage-of }
+  - { id: GOREL:0000001, name: happens-during }
+  - { id: GOREL:0000032, name: exists-during }
+  - { id: GOREL:0000501, name: occurs-at }
+  - { id: IAO:0100001, name: replaced-by }
+  - { id: MAXO:0000521, name: avoided-behavior }
+  - { id: MAXO:0000864, name: therapeutic-use }
+  - { id: MAXO:0001015, name: avoided-medical-action }
+  - { id: MAXO:0001027, name: avoided-food }
+  - { id: MOD:contains, name: contains }
+  - { id: MOD:has_functional_parent, name: has-functional-parent }
+  - { id: MONDO:0100332, name: has-primary-infectious-agent }
+  - { id: MONDO:0100333, name: caused-by-latent-reactivation }
+  - { id: MONDO:disease_has_basis_in_accumulation_of, name: disease-basis-accumulation }
+  - { id: MONDO:disease_has_basis_in_development_of, name: disease-basis-development }
+  - { id: MONDO:disease_has_major_feature, name: disease-major-feature }
+  - { id: MONDO:disease_shares_features_of, name: disease-shares-features }
+  - { id: MONDO:disease_triggers, name: disease-triggers }
+  - { id: MONDO:has_onset_before, name: onset-before }
+  - { id: MONDO:has_onset_during_or_after, name: onset-during-or-after }
+  - { id: MONDO:part_of_progression_of_disease, name: disease-progression-part }
+  - { id: MONDO:predisposes_towards, name: predisposes-toward }
+  - { id: RO:0000052, name: characteristic-of }
+  - { id: RO:0000053, name: has-characteristic }
+  - { id: RO:0002087, name: immediately-preceded-by }
+  - { id: RO:0002090, name: immediately-precedes }
+  - { id: RO:0002160, name: only-in-taxon }
+  - { id: RO:0002161, name: never-in-taxon }
+  - { id: RO:0002451, name: transmitted-by }
+  - { id: RO:0002573, name: has-modifier }
+  - { id: RO:0004001, name: germline-mutation-basis }
+  - { id: RO:0004003, name: germline-gain-of-function-basis }
+  - { id: RO:0004004, name: somatic-mutation-basis }
+  - { id: RO:0004020, name: disease-dysfunction-basis }
+  - { id: RO:0004021, name: caused-by-disruption }
+  - { id: RO:0004022, name: arises-from-feature }
+  - { id: RO:0004024, name: causes-disruption }
+  - { id: RO:0004025, name: causes-dysfunction }
+  - { id: RO:0004027, name: inflammation-site }
+  - { id: RO:0004028, name: realized-in-response-to-stimulus }
+  - { id: RO:0004029, name: disease-has-feature }
+  - { id: RO:0004030, name: arises-from-structure-change }
+  - { id: RO:0009501, name: realized-in-response-to-entity }
+  - { id: RO:0014001, name: has-infectious-agent }
+  - { id: biolink:derives_from, name: derives-from }
+  - { id: biolink:develops_from, name: develops-from }
+  - { id: biolink:disease_has_location, name: disease-location }
+  - { id: biolink:has_input, name: has-input }
+  - { id: biolink:has_output, name: has-output }
+  - { id: biolink:has_part, name: has-part }
+  - { id: biolink:in_taxon, name: in-taxon }
+  - { id: biolink:is_output_of, name: output-of }
+  - { id: biolink:part_of, name: part-of }
+  - { id: biolink:preceded_by, name: preceded-by }
+  - { id: biolink:related_to, name: related-to }
+  - { id: biolink:subclass_of, name: subclass-of }
+  - { id: biolink:treated_by, name: treated-by }
+  - { id: oboInOwl:hasDbXref, name: database-cross-reference }
+predicate_groups:
+  - { to: derives-from, from: [derives-from, develops-from] }
+  - { to: disease-location, from: [disease-location, inflammation-site] }
+  - { to: has-input, from: [has-input] }
+  - { to: has-output, from: [has-output] }
+  - { to: has-output, from: [output-of], reverse: true }
+  - { to: part-of, from: [part-of, substage-of, disease-progression-part] }
+  - { to: part-of, from: [has-part, contains], reverse: true }
+  - { to: in-taxon, from: [in-taxon, only-in-taxon] }
+  - { to: never-in-taxon, from: [never-in-taxon] }
+  - { to: related-to, from: [related-to] }
+  - { to: subclass-of, from: [subclass-of, has-functional-parent] }
+  - { to: treated-by, from: [treated-by] }
+  - { to: treated-by, from: [therapeutic-use], reverse: true }
+  - { to: database-cross-reference, from: [database-cross-reference] }
+  - { to: replaced-by, from: [replaced-by] }
+  - { to: occurs-in, from: [realized-in, happens-during, exists-during, occurs-at] }
+  - { to: avoided, from: [avoided-behavior, avoided-medical-action, avoided-food] }
+  - {
+      to: has-infectious-agent,
+      from: [has-infectious-agent, has-primary-infectious-agent, caused-by-latent-reactivation]
+    }
+  - {
+      to: disease-cause,
+      from:
+        [
+          disease-basis-accumulation,
+          disease-basis-development,
+          germline-gain-of-function-basis,
+          germline-mutation-basis,
+          somatic-mutation-basis,
+          disease-dysfunction-basis,
+          caused-by-disruption,
+          arises-from-feature,
+          arises-from-structure-change
+        ]
+    }
+  - { to: disease-feature, from: [disease-major-feature, disease-shares-features, disease-has-feature] }
+  - { to: disease-effect, from: [disease-triggers, causes-disruption, causes-dysfunction] }
+  - { to: onset, from: [onset-before, onset-during-or-after] }
+  - { to: predisposes-toward, from: [predisposes-toward] }
+  - { to: has-characteristic, from: [has-characteristic, has-modifier] }
+  - { to: has-characteristic, from: [characteristic-of], reverse: true }
+  - { to: precedes, from: [immediately-precedes] }
+  - { to: precedes, from: [preceded-by, immediately-preceded-by], reverse: true }
+  - { to: transmitted-by, from: [transmitted-by] }
+  - { to: responds-to, from: [realized-in-response-to-entity, realized-in-response-to-stimulus] }

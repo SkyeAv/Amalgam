@@ -1,6 +1,6 @@
 package amalgam.graph
 
-import amalgam.config.{GraphConfig, SourceManifest}
+import amalgam.config.{GraphConfig, OntologyConfig, SourceManifest, TextConfig, TransformConfig}
 import amalgam.model.{BiolinkModel, PredicateMap}
 import amalgam.source.{ClinVarSource, NcbiGeneGraph, NcbiTaxonomyGraph, OboSource}
 import org.apache.spark.sql.SparkSession
@@ -14,13 +14,22 @@ object GraphPipeline {
       sourcePath: os.Path,
       graphPath: os.Path,
       modelPath: os.Path,
-      predicatePath: os.Path
+      predicatePath: os.Path,
+      ontologyPath: os.Path,
+      transformPath: os.Path,
+      textPath: os.Path,
+      taxaPath: os.Path,
+      requireComplete: Boolean = false,
+      licensePath: os.Path = os.Path("LICENSE", os.pwd)
   ): Unit = {
     require(!os.exists(out), s"graph output already exists: $out")
     val sources = SourceManifest.load(sourcePath)
     val config = GraphConfig.load(graphPath)
     val model = BiolinkModel.loadPinned(modelPath)
     val predicates = PredicateMap.load(predicatePath, model)
+    val ontology = OntologyConfig.load(ontologyPath, model)
+    val transforms = TransformConfig.load(transformPath, taxaPath, predicates, ontology)
+    val text = TextConfig.load(textPath)
     sources.sources.foreach(source => model.requireCategory(source.category))
     sources.verifyFiles(rawRoot)
     def file(source: SourceManifest.Source): os.Path = rawRoot / os.RelPath(source.path)
@@ -56,6 +65,6 @@ object GraphPipeline {
       }
     val graph = GraphAssembly(genes ++ remaining, sources)
     GraphValidate(graph, config, sources, model, predicates)
-    GraphExport.write(graph, config, sources, model, out, predicates)
+    GraphExport.write(graph, config, sources, ontology, transforms, text, out, requireComplete, licensePath)
   }
 }

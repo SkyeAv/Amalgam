@@ -1,84 +1,149 @@
 package amalgam.graph
 
-import amalgam.config.{GraphConfig, SourceManifest}
-import amalgam.export.Parquet
-import amalgam.model.{BiolinkModel, PredicateMap}
-import org.apache.spark.sql.Row
+import amalgam.config.{GraphConfig, OntologyConfig, SourceManifest, TextConfig, TransformConfig}
+import amalgam.export.{Manifest, Parquet, Tsv}
 import org.apache.spark.sql.functions._
 
-/** Fresh-run export is staged beside its destination. Existing outputs are never overwritten. */
+/** Fresh-run compact export is staged beside its destination. Existing outputs are never overwritten. */
 object GraphExport {
   def write(
       graph: GraphProjection,
       config: GraphConfig.Config,
       sources: SourceManifest.Manifest,
-      model: BiolinkModel.Model,
+      ontology: OntologyConfig.Config,
+      transforms: TransformConfig.Config,
+      text: TextConfig.Config,
       out: os.Path,
-      predicates: PredicateMap = PredicateMap.default
+      requireComplete: Boolean = false,
+      licensePath: os.Path = os.Path("LICENSE", os.pwd)
   ): Unit = {
     require(!os.exists(out), s"graph output already exists: $out")
-    val staging = out / os.up / s".${out.last}.staging-${java.util.UUID.randomUUID()}"
+    require(config.vertexId.namespace == VertexIds.Namespace.toString, "graph UUID namespace differs from VertexIds")
+    val staging = out / os.up / s".${out.last}.staging"
+    require(!os.exists(staging), s"graph staging already exists: $staging")
     os.makeDir.all(staging)
     try {
-      val spark = graph.nodes.sparkSession
-      val schema = GraphSchemas.fromConfig(config)
-      // External vocabulary has no asserted hierarchy here; never invent Biolink parents.
-      val rows = model.schemaNodes.map(n => Row(n.id, n.kind, n.parents, n.modelVersion)) ++
-        predicates.external.toSeq.sorted.map(id => Row(id, "predicate", Seq.empty[String], "external"))
-      val modelFrame = spark.createDataFrame(spark.sparkContext.parallelize(rows), schema("schema"))
-      val frames =
-        Map("nodes" -> graph.nodes, "edges" -> graph.edges, "provenance" -> graph.provenance, "schema" -> modelFrame)
-      val counts = config.outputs.map { output =>
-        val frame = frames(output.name)
-        val split = regexp_replace(
-          lower(regexp_replace(col(output.partitionBy), "[^A-Za-z0-9]+", "_")),
-          "^biolink_",
-          ""
-        )
-        val started = System.nanoTime()
-        Parquet.writePartitioned(
-          frame.withColumn("__split", split),
-          "__split",
-          staging / os.RelPath(output.directory),
-          sortBy = frame.columns.toSeq
-        )
-        val rows = frame.count()
-        output.name -> amalgam.export.Manifest.Stage(output.name, rows, (System.nanoTime() - started) / 1000000L)
+      val compact = GraphCompact(graph, sources, ontology, transforms, text)
+      require(compact.categories.count() == 19, "category dictionary must contain exactly 19 rows")
+      require(compact.predicates.count() == 28, "predicate dictionary must contain exactly 28 rows")
+      if (requireComplete) require(compact.taxa.count() == 25, "production graph must contain exactly 25 taxa")
+
+      val schemas = GraphSchemas.fromConfig(config)
+      val frames = Map(
+        "relations" -> compact.relations,
+        "attributes" -> compact.attributes,
+        "categories" -> compact.categories,
+        "predicates" -> compact.predicates,
+        "taxa" -> compact.taxa
+      ).map { case (name, frame) =>
+        val projected = frame.select(schemas(name).fieldNames.map(col).toIndexedSeq: _*)
+        name -> GraphSchemas.conform(projected, schemas(name))
       }
-      val sourceNotices =
-        sources.sources.map(s => s"- ${s.id}: ${s.license}; ${s.attribution}. ${s.licenseUrl}").mkString("\n")
-      os.write(
-        staging / "LICENSE.md",
-        s"""# Amalgam graph data terms
-        |
-        |Apache-2.0 covers the code and original database compilation. It does not replace upstream content terms.
-        |Retain the following source notices when redistributing these records.
-        |
-        |$sourceNotices
-        |""".stripMargin
+
+      writePredicateSplits(
+        frames("relations"),
+        ontology.predicates.filter(_.kind == "relation"),
+        staging / "relations"
       )
+      writePredicateSplits(
+        frames("attributes"),
+        ontology.predicates.filter(_.kind == "attribute"),
+        staging / "attributes"
+      )
+      Parquet.writeSingleFile(frames("categories"), staging / "categories" / "categories.parquet")
+      Parquet.writeSingleFile(frames("predicates"), staging / "predicates" / "predicates.parquet")
+      Parquet.writeSingleFile(frames("taxa"), staging / "taxa" / "taxa.parquet")
+
+      val expectedParquet = ontology.predicates.size + 3
+      val actualParquet = os.walk(staging).count(path => os.isFile(path) && path.last.endsWith(".parquet"))
+      require(actualParquet == expectedParquet, s"expected $expectedParquet parquet files, found $actualParquet")
+
+      Tsv.writeSingleFile(
+        compact.vertices.select("VERTEX_ID", "KIND", "KEY", "NAME").orderBy("KIND", "KEY"),
+        staging / "vertex-ids.tsv"
+      )
+      Tsv.writeSingleFile(
+        compact.conflicts.orderBy("LEVEL", "CATEGORY", "TAXON", "NAME_KEY"),
+        staging / "conflicts.tsv"
+      )
+
+      require(os.isFile(licensePath), s"full PolyForm Noncommercial LICENSE is missing: $licensePath")
+      os.copy(licensePath, staging / "LICENSE.md")
+      val notices = sources.sources
+        .map(source => s"- ${source.id}: ${source.license}; ${source.attribution}. ${source.licenseUrl}")
+        .mkString("# Upstream notices\n\n", "\n", "\n")
+      os.write(staging / "NOTICES.md", notices)
       os.write(
         staging / "README.md",
-        s"""# Amalgam
-        |
-        |A biomedical metaontology represented as nodes, edges, source-record provenance and model hierarchy.
-        |Typed cross-references are not equivalence assertions. Inheritance edges use standardized predicates.
-        |Source data retains its upstream terms; see LICENSE.md. This build is not a blanket Apache-2.0 relicensing.
-        |
-        |Biolink model: ${model.version}. Source manifest: ${sources.fingerprint}.
-        |""".stripMargin
+        """# Amalgam
+          |
+          |Edge-first biomedical metaontology for TigerGraph, built from SHA-256-pinned raw sources.
+          |
+          |The complete graph is licensed under PolyForm Noncommercial 1.0.0. See LICENSE.md.
+          |Upstream notices are preserved separately in NOTICES.md. Cross-references are not equivalence assertions.
+          |
+          |## Tables
+          |
+          |- relations: vertex-to-vertex edges, partitioned by kebab-case predicate.
+          |- attributes: literal name, synonym and definition edges.
+          |- categories: 19 category definitions with UUID vertices.
+          |- predicates: 25 relation and 3 attribute predicates.
+          |- taxa: the first 25 taxa from Tablassert's ordered experimental_taxa.yaml allowlist.
+          |
+          |Physical filenames use kebab-case. Hugging Face split names replace hyphens with underscores.
+          |There is no nodes parquet and no source/licensing parquet. vertex-ids.tsv records the deterministic
+          |UUID-to-canonical-key mapping; conflicts.tsv records synonym arbitration losses.
+          |""".stripMargin
       )
-      amalgam.export.Manifest.write(
+      val counts = frames.toSeq.sortBy(_._1).map { case (name, frame) => (name, frame.count()) }
+      Manifest.write(
         staging / "run_manifest.json",
-        counts.map { case (_, stage) => stage },
-        Map("model_version" -> model.version, "sources_fingerprint" -> sources.fingerprint) ++
-          sources.sources.flatMap(s => Seq(s"${s.id}.sha256" -> s.sha256, s"${s.id}.license" -> s.license)).toMap
+        counts.map { case (name, rows) => Manifest.Stage(name, rows, 0L) },
+        Map(
+          "model_version" -> ontology.modelVersion,
+          "taxa_selection" -> transforms.selectedTaxa.mkString(","),
+          "sources_fingerprint" -> sources.fingerprint,
+          "uuid_namespace" -> VertexIds.Namespace.toString,
+          "vertices" -> compact.audit.vertices.toString,
+          "gate_drops" -> compact.audit.gateDrops.toString,
+          "arbitration_losses" -> compact.audit.arbitrationLosses.toString,
+          "preferred_name_fallbacks" -> compact.audit.preferredNameFallbacks.toString,
+          "multi_taxon_gene_drops" -> compact.audit.multiTaxonGeneDrops.toString
+        ) ++ sources.sources.flatMap(s => Seq(s"${s.id}.sha256" -> s.sha256, s"${s.id}.license" -> s.license)).toMap
       )
       os.move(staging, out)
     } catch {
       case error: Exception =>
         os.remove.all(staging)
         throw error
+    }
+  }
+
+  private def writePredicateSplits(
+      frame: org.apache.spark.sql.DataFrame,
+      expected: Seq[OntologyConfig.Predicate],
+      directory: os.Path
+  ): Unit = {
+    val namesById = expected.map(predicate => s"p${predicate.id}" -> predicate.name).toMap
+    val written = Parquet
+      .writePartitioned(
+        frame.withColumn("SPLIT_ID", concat(lit("p"), col("PREDICATE_ID"))),
+        "SPLIT_ID",
+        directory,
+        sortBy = Seq("SUBJECT_ID", "PREDICATE_ID", "OBJECT_ID", "CATEGORY_ID", "TAXON_ID", "VALUE", "L1", "L2")
+          .filter(frame.columns.contains)
+      )
+      .toSet
+    written.foreach { id =>
+      val name = namesById.getOrElse(id, throw new IllegalArgumentException(s"unexpected predicate partition: $id"))
+      os.move(directory / s"$id.parquet", directory / s"$name.parquet")
+      os.remove(directory / s".$id.parquet.crc", checkExists = false)
+    }
+    expected.filterNot(predicate => written(s"p${predicate.id}")).sortBy(_.name).foreach { predicate =>
+      Parquet.writeSingleFile(
+        frame.filter(col("PREDICATE_ID") === predicate.id),
+        directory / s"${predicate.name}.parquet"
+      )
     }
   }
 }

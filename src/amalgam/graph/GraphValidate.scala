@@ -17,7 +17,7 @@ object GraphValidate {
       model: BiolinkModel.Model,
       predicates: PredicateMap
   ): Unit = {
-    GraphSchemas.require(graph, GraphSchemas.fromConfig(config))
+    GraphSchemas.require(graph, GraphSchemas.source)
     val nodes = graph.nodes
     val edges = graph.edges
     val provenance = graph.provenance

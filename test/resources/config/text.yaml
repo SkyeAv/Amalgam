@@ -1,0 +1,95 @@
+schema_version: 1
+locale: ROOT
+compatibility:
+  repository: SkyeAv/Tablassert
+  commit: 1285c690b6a88b42820535472ac1364010a99988
+  normalizer: rust/src/nlp.rs#normalize_l1
+  level_two_and_gates: rust/src/fullmap.rs#emit_term
+  rust_stemmers: 1.2.0
+  parity: exact-utf8-bytes-for-retained-terms
+preserve_original_values: true
+strip:
+  trim: true
+  lowercase: true
+  replace_non_word_with_space: true
+  collapse_whitespace: true
+  use: preferred-name-equality-only
+clean:
+  trim: unicode-whitespace
+  duplicate_leading_quote: drop-one-character
+  matching_quotes: strip-to-fixpoint
+  duplicate_start_precedes_matching_quotes: true
+  lowercase: unicode-full
+l1:
+  enabled: true
+  input: cleaned-lowercase
+  algorithm: porter2-snowball-english
+  tokenize: unicode-whitespace
+  stem_tokens: ascii-alphabetic-only
+  pass_through_tokens: digits-punctuation-or-non-ascii
+  token_order: utf8-byte-lexicographic
+  token_duplicates: remove-after-stemming
+  join: single-ascii-space
+l2:
+  enabled: true
+  input: l1
+  lowercase: false
+  operation: filter-characters-not-replacement
+  keep_regex: '[a-z0-9_]'
+  stem: false
+  token_qc: true
+  dead_term_check: true
+  emit_only_when_nonempty_admitted_and_different_from_l1: true
+admission:
+  reject_control_characters: [tab, carriage-return, line-feed]
+  banned_substrings_pre_stem: [uncharacterized, hypothetical, language]
+  dead_term_checks: [cleaned, l1, conditional-l2]
+  dead_terms:
+    - none
+    - nan
+    - na
+    - 'null'
+    - unknown
+    - not applicable
+    - p_value
+    - variable
+    - result
+    - exposure
+    - expression
+    - symbol
+    - the
+    - and
+    - for
+    - with
+    - other
+    - others
+    - general
+    - common
+    - type
+    - group
+    - classification
+    - category
+    - miscellaneous
+    - various
+  exclude_name_regex:
+    - '^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$'
+preferred_name:
+  candidates: existing-name-and-admitted-synonyms
+  exclude: curies-and-identifier-like-values
+  quality: prefer-letter-rich-human-readable-text
+  rank: longest-then-existing-name-then-casefolded-lexical
+  fallback: full-vertex-uuid-as-text
+arbitration:
+  scope: [category, taxon]
+  passes: [l1, conditional-l2]
+  conditional_l2: nonempty-and-different-from-l1
+  winner_order:
+    - preferred-name-strip-match
+    - most-synonyms
+    - most-identifiers
+    - internal-source-priority
+    - smallest-upstream-curie
+  duplicate_within_vertex: deduplicate-silently
+  losing_synonyms: remove-from-losing-vertex
+  vertices: never-merge
+  conflicts: write-audit-tsv-outside-parquet

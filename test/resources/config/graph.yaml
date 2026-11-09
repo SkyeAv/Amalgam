@@ -1,41 +1,56 @@
-# Database-neutral graph tables. Column order and nullability are the public contract.
-# No schema inference: export code resolves these types to explicit Spark StructTypes.
-schema_version: 1
+# Edge-first TigerGraph layout. Full UUIDs identify vertices; small IDs are dictionary keys only.
+schema_version: 6
+vertex_id:
+  type: string
+  format: uuid
+  version: 5
+  namespace: 162143c9-fcda-461a-8859-b1ac5d87a9d0
+  global: true
+  generator: namespace-and-canonical-key
+  name_encoding: utf-8
+  name_separator: nul
+  truncate: false
 outputs:
-  - name: nodes
-    directory: nodes
-    partition_by: CATEGORY
+  - name: relations
+    directory: relations
+    partition_by: PREDICATE_ID
     columns:
-      - {name: ID, type: string, nullable: false}
-      - {name: CATEGORY, type: string, nullable: false}
-      - {name: NAME, type: string, nullable: true}
-      - {name: SYNONYMS, type: string_array, nullable: false}
-      - {name: IDENTIFIERS, type: string_array, nullable: false}
-      - {name: TAXA, type: string_array, nullable: false}
-      - {name: SOURCES, type: string_array, nullable: false}
-  - name: edges
-    directory: edges
-    partition_by: PREDICATE
+      - { name: SUBJECT_ID, type: string, nullable: false }
+      - { name: PREDICATE_ID, type: int, nullable: false }
+      - { name: OBJECT_ID, type: string, nullable: true }
+      - { name: CATEGORY_ID, type: int, nullable: true }
+      - { name: TAXON_ID, type: int, nullable: true }
+  - name: attributes
+    directory: attributes
+    partition_by: PREDICATE_ID
     columns:
-      - {name: SUBJECT, type: string, nullable: false}
-      - {name: PREDICATE, type: string, nullable: false}
-      - {name: OBJECT, type: string, nullable: false}
-      - {name: RELATION, type: string, nullable: false}
-      - {name: SOURCES, type: string_array, nullable: false}
-      - {name: DIRECT, type: boolean, nullable: false}
-  - name: provenance
-    directory: provenance
-    partition_by: SOURCE
+      - { name: SUBJECT_ID, type: string, nullable: false }
+      - { name: PREDICATE_ID, type: int, nullable: false }
+      - { name: VALUE, type: string, nullable: false }
+      - { name: L1, type: string, nullable: true }
+      - { name: L2, type: string, nullable: true }
+  - name: categories
+    directory: categories
+    partition_by: ''
     columns:
-      - {name: ID, type: string, nullable: false}
-      - {name: SOURCE_RECORD, type: string, nullable: false}
-      - {name: SOURCE, type: string, nullable: false}
-      - {name: SOURCE_LICENSE, type: string, nullable: false}
-  - name: schema
-    directory: schema
-    partition_by: KIND
+      - { name: ID, type: int, nullable: false }
+      - { name: VERTEX_ID, type: string, nullable: false }
+      - { name: NAME, type: string, nullable: false }
+      - { name: DEFINITION, type: string, nullable: false }
+  - name: predicates
+    directory: predicates
+    partition_by: ''
     columns:
-      - {name: ID, type: string, nullable: false}
-      - {name: KIND, type: string, nullable: false}
-      - {name: PARENTS, type: string_array, nullable: false}
-      - {name: MODEL_VERSION, type: string, nullable: false}
+      - { name: ID, type: int, nullable: false }
+      - { name: VERTEX_ID, type: string, nullable: false }
+      - { name: NAME, type: string, nullable: false }
+      - { name: KIND, type: string, nullable: false }
+      - { name: DEFINITION, type: string, nullable: false }
+  - name: taxa
+    directory: taxa
+    partition_by: ''
+    columns:
+      - { name: ID, type: int, nullable: false }
+      - { name: VERTEX_ID, type: string, nullable: false }
+      - { name: NAME, type: string, nullable: false }
+      - { name: RANK, type: string, nullable: false }

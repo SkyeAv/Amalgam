@@ -1,0 +1,6 @@
+out/
+data/
+.ralph/
+config/biolink-model-*.yaml
+test/resources/config/biolink-model-*.yaml
+test/resources/model/biolink-model-*.yaml

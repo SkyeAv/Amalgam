@@ -13,7 +13,7 @@ import java.util.zip.GZIPOutputStream
 /** Raw fixtures exercise the actual gzip/tar boundaries, not only hand-built DataFrames. */
 object RawSourceSuite extends TestSuite {
   private val spark = TestSupport.spark
-  private val schemas = GraphSchemas.fromConfig(GraphConfig.load(TestSupport.resource("/config/graph.yaml")))
+  private val schemas = GraphSchemas.source
 
   private def declaration(id: String, parser: String, category: String, taxa: Seq[String] = Seq.empty) =
     SourceManifest.Source(

@@ -13,7 +13,10 @@ object StrictYaml {
     new Yaml(new SafeConstructor(options)).load[Any](text)
   }
 
-  def map(value: Any, keys: Set[String], context: String): Map[String, Any] = {
+  def map(value: Any, keys: Set[String], context: String): Map[String, Any] =
+    fields(value, keys, Set.empty, context)
+
+  def fields(value: Any, required: Set[String], optional: Set[String], context: String): Map[String, Any] = {
     require(value.isInstanceOf[java.util.Map[_, _]], s"$context must be a mapping")
     val fields = value
       .asInstanceOf[java.util.Map[_, _]]
@@ -23,7 +26,8 @@ object StrictYaml {
         key.asInstanceOf[String] -> field
       }
       .toMap
-    require(fields.keySet == keys, s"$context keys must be exactly ${keys.toSeq.sorted.mkString(",")}")
+    require(required.subsetOf(fields.keySet), s"$context is missing required fields")
+    require(fields.keySet.subsetOf(required ++ optional), s"$context contains unknown fields")
     fields
   }
 

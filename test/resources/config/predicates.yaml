@@ -1,8 +1,8 @@
 # TEST COPY for the mini model: Biolink mappings outside test/resources/model/mini.yaml are removed.
-# The full config/predicates.yaml is validated against pinned Biolink 4.4.4 in GraphModelSuite.
+# The full config/predicates.yaml is validated against pinned Biolink 4.4.6 in GraphModelSuite.
 # Normalize source relations explicitly. Unmapped relations fail instead of becoming equivalence.
 # Policy, applied to every relation found in the pinned 2026-10-29 sources (config/sources.yaml):
-#   1. Use the Biolink 4.4.4 predicate when Biolink lists the source term as an exact mapping.
+#   1. Use the Biolink 4.4.6 predicate when Biolink lists the source term as an exact mapping.
 #   2. Otherwise emit the source's own standardized relation CURIE (RO, BFO, GOREL), taken from the
 #      ontology's Typedef xref. Narrow RO terms are NOT widened to a Biolink parent: that would lose
 #      meaning, and Biolink only lists them as narrow mappings.
@@ -100,7 +100,7 @@ mappings:
   - relation: replaced_by
     predicate: IAO:0100001
   # Biolink exact mappings (rule 1).
-  - relation: part_of  # BFO:0000050 in FAO/FYPO/HsapDv/MmusDv/TO/WBls/ZFS; MOD Typedef has no xref
+  - relation: part_of # BFO:0000050 in FAO/FYPO/HsapDv/MmusDv/TO/WBls/ZFS; MOD Typedef has no xref
     predicate: biolink:part_of
   - relation: BFO:0000050
     predicate: biolink:part_of
@@ -111,7 +111,7 @@ mappings:
     predicate: RO:0002161
   - relation: immediately_preceded_by
     predicate: RO:0002087
-  - relation: starts_at_end_of  # WBls Typedef xref RO:0002087
+  - relation: starts_at_end_of # WBls Typedef xref RO:0002087
     predicate: RO:0002087
   - relation: RO:0002087
     predicate: RO:0002087
@@ -153,9 +153,9 @@ mappings:
     predicate: BFO:0000054
   - relation: disease_causes_dysfunction_of
     predicate: RO:0004025
-  - relation: RO:0002573  # has modifier
+  - relation: RO:0002573 # has modifier
     predicate: RO:0002573
-  - relation: qualifier  # Typedef xref RO:0002573
+  - relation: qualifier # Typedef xref RO:0002573
     predicate: RO:0002573
   - relation: exists_during
     predicate: GOREL:0000032
@@ -164,19 +164,19 @@ mappings:
   - relation: occurs_at
     predicate: GOREL:0000501
   # Ontology-native relation ids and xref-less local relations (rule 3).
-  - relation: FBdv:00018001  # substage of
+  - relation: FBdv:00018001 # substage of
     predicate: FBdv:00018001
-  - relation: MAXO:0000521  # avoided behavior
+  - relation: MAXO:0000521 # avoided behavior
     predicate: MAXO:0000521
-  - relation: MAXO:0000864  # therapeutic uses
+  - relation: MAXO:0000864 # therapeutic uses
     predicate: MAXO:0000864
-  - relation: MAXO:0001015  # avoided medical action
+  - relation: MAXO:0001015 # avoided medical action
     predicate: MAXO:0001015
-  - relation: MAXO:0001027  # avoided food
+  - relation: MAXO:0001027 # avoided food
     predicate: MAXO:0001027
-  - relation: MONDO:0100332  # disease has primary infectious agent
+  - relation: MONDO:0100332 # disease has primary infectious agent
     predicate: MONDO:0100332
-  - relation: MONDO:0100333  # disease caused by reactivation of latent infectious agent
+  - relation: MONDO:0100333 # disease caused by reactivation of latent infectious agent
     predicate: MONDO:0100333
   - relation: disease_has_major_feature
     predicate: MONDO:disease_has_major_feature
@@ -196,7 +196,7 @@ mappings:
     predicate: MONDO:disease_has_basis_in_development_of
   - relation: predisposes_towards
     predicate: MONDO:predisposes_towards
-  - relation: contains  # MOD only
+  - relation: contains # MOD only
     predicate: MOD:contains
-  - relation: has_functional_parent  # MOD only
+  - relation: has_functional_parent # MOD only
     predicate: MOD:has_functional_parent

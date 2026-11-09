@@ -1,5 +1,5 @@
 # Exact upstream schema, vendored for reproducible offline validation.
 schema_version: 1
-path: biolink-model-4.4.4.yaml
-version: 4.4.4
-sha256: 760ba4b9f27690eef0be9149c790ccc7123e0386e61a77ed39b6fc18674e9edf
+path: biolink-model-4.4.6.yaml
+version: 4.4.6
+sha256: 5837907e1eb579812856579feea5a099665252f2454bd6f950d63fbb00f4c9f0

@@ -146,15 +146,19 @@ object NcbiTaxonomyGraph {
         min(when(col("name_class") === "scientific name", col("name"))).as("scientific"),
         sort_array(array_distinct(collect_list(col("name")))).as("synonyms")
       )
-    val nodes = grouped.select(
-      col("id").as("ID"),
-      lit(source.category).as("CATEGORY"),
-      coalesce(col("scientific"), element_at(col("synonyms"), 1)).as("NAME"),
-      col("synonyms").as("SYNONYMS"),
-      array(col("id")).as("IDENTIFIERS"),
-      array(col("id")).as("TAXA"),
-      array(lit(source.id)).as("SOURCES")
-    )
+    val ranks = raw.filter(col("kind") === "nodes").select(col("id"), col("rank"))
+    val nodes = grouped
+      .join(ranks, Seq("id"))
+      .select(
+        col("id").as("ID"),
+        lit(source.category).as("CATEGORY"),
+        coalesce(col("scientific"), element_at(col("synonyms"), 1)).as("NAME"),
+        col("synonyms").as("SYNONYMS"),
+        array(col("id")).as("IDENTIFIERS"),
+        array(col("id")).as("TAXA"),
+        col("rank").as("RANK"),
+        array(lit(source.id)).as("SOURCES")
+      )
     val edges = raw
       .filter(col("kind") === "nodes" && col("parent") =!= col("id"))
       .select(

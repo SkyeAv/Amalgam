@@ -3,17 +3,15 @@ package amalgam
 import org.apache.spark.sql.SparkSession
 import utest._
 
-/** Smoke test against the real local standalone cluster. Only runs when AMALGAM_SPARK_MASTER is set — i.e. via `make
-  * test-cluster`, which starts the services, sets the variable, and points spark.jars at the cluster assembly.
-  *
-  * Executors run as the `spark` system user, so fixtures and the output dir are staged under /tmp with
-  * world-readable/writable permissions — anything under $HOME is invisible to them.
+/** Smoke test against a real standalone cluster. Only runs when AMALGAM_SPARK_MASTER is set, normally via `make
+  * test-cluster`. AMALGAM_CLUSTER_STAGING can select a filesystem shared by the driver and every worker for multi-host
+  * runs; the default /tmp staging is sufficient for a one-host cluster.
   */
 object ClusterSuite extends TestSuite {
 
   private def stageFixtures(): (os.Path, os.Path, os.Path, os.Path) = {
-    val staging =
-      os.Path("/tmp") / s"amalgam-cluster-test-${java.lang.ProcessHandle.current().pid()}"
+    val stagingRoot = sys.env.get("AMALGAM_CLUSTER_STAGING").map(os.Path(_, os.pwd)).getOrElse(os.Path("/tmp"))
+    val staging = stagingRoot / s"amalgam-cluster-test-${java.lang.ProcessHandle.current().pid()}"
     os.makeDir.all(staging)
     os.copy(TestSupport.miniSnapshot, staging / "snapshot")
     os.copy(TestSupport.customDir, staging / "custom")

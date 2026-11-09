@@ -1,0 +1,26 @@
+INPUT	L1	L2	ADMITTED
+aspirin	aspirin	aspirin	true
+oral aspirin	aspirin oral	aspirinoral	true
+aspirin oral	aspirin oral	aspirinoral	true
+aspirin aspirin	aspirin	aspirin	true
+gene genes	gene	gene	true
+pancreatic cancer	cancer pancreat	cancerpancreat	true
+tnf-alpha	tnf-alpha	tnfalpha	true
+BRCA-1	brca-1	brca1	true
+TP53	tp53	tp53	true
+bcl2	bcl2	bcl2	true
+51	51	51	false
+0.5	0.5	05	false
+ÄTHÉROGENIC	äthérogenic	throgenic	true
+café	café	caf	true
+ΑΣ	ας		true
+"  Aspirin Oral  "	aspirin oral	aspirinoral	true
+ aspirin oral 	aspirin oral	aspirinoral	true
+none-like	none-like	nonelike	true
+Nones	none	none	false
+unknowns	unknown	unknown	false
+Not Applicable	applic not	applicnot	false
+Hypothetical Protein	hypothet protein	hypothetprotein	false
+Glucose-6-Phosphatase	glucose-6-phosphatase	glucose6phosphatase	true
+			false
+   			false

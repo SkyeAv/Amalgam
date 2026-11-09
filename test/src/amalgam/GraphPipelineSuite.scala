@@ -129,7 +129,8 @@ object GraphPipelineSuite extends TestSuite {
         val obo = oboDir / "test.obo"
         os.write(
           obo,
-          "format-version: 1.4\n[Term]\nid: TEST:1\nname: parent\n[Term]\nid: TEST:2\nname: child\nis_a: TEST:1\n"
+          "format-version: 1.4\n[Term]\nid: TEST:1\nname: parent\n[Term]\nid: TEST:2\nname: child\nis_a: TEST:1\n" +
+            "relationship: only_in_taxon NCBITaxon:9606\nrelationship: only_in_taxon NCBITaxon:999999\n"
         )
         val sourcesYaml = root / "sources.yaml"
         os.write(
@@ -142,12 +143,6 @@ object GraphPipelineSuite extends TestSuite {
             source("test_obo", "obo", "TEST", obo, "biolink:Disease", root)
           ).mkString("\n")
         )
-        val modelConfig = root / "model.yaml"
-        os.copy(TestSupport.resource("/model/mini.yaml"), root / "mini.yaml")
-        os.write(
-          modelConfig,
-          "schema_version: 1\npath: mini.yaml\nversion: 1.0.0\nsha256: " + sha256(root / "mini.yaml") + "\n"
-        )
         val out = root / "graph"
         GraphPipeline.run(
           spark,
@@ -155,18 +150,33 @@ object GraphPipelineSuite extends TestSuite {
           out,
           sourcesYaml,
           TestSupport.resource("/config/graph.yaml"),
-          modelConfig,
-          TestSupport.resource("/config/predicates.yaml")
+          TestSupport.resource("/config/model.yaml"),
+          TestSupport.repoRoot / "config" / "predicates.yaml",
+          TestSupport.resource("/config/ontology.yaml"),
+          TestSupport.resource("/config/transforms.yaml"),
+          TestSupport.resource("/config/text.yaml"),
+          TestSupport.resource("/config/taxa.yaml"),
+          licensePath = TestSupport.repoRoot / "LICENSE"
         )
-        val nodes = spark.read.parquet((out / "nodes").toString)
-        val edges = spark.read.parquet((out / "edges").toString)
-        assert(nodes.filter(col("CATEGORY") === "biolink:NamedThing").count() == 1)
-        assert(nodes.filter(col("CATEGORY") === "biolink:NamedThing").filter(col("NAME").isNotNull).count() == 0)
-        assert(nodes.count() == 8)
-        assert(edges.filter(col("PREDICATE") === "biolink:subclass_of").count() == 2)
-        assert(edges.filter(col("PREDICATE") === "oboInOwl:hasDbXref").count() == 3)
-        assert(spark.read.parquet((out / "provenance").toString).count() > 0)
-        assert(os.read(out / "LICENSE.md").contains("Example upstream"))
+        val parquet = os.walk(out).filter(path => os.isFile(path) && path.last.endsWith(".parquet"))
+        assert(parquet.size == 31)
+        assert(spark.read.parquet((out / "categories" / "categories.parquet").toString).count() == 19)
+        assert(spark.read.parquet((out / "predicates" / "predicates.parquet").toString).count() == 28)
+        assert(spark.read.parquet((out / "taxa" / "taxa.parquet").toString).count() == 1)
+        val names = spark.read.parquet((out / "attributes" / "has-name.parquet").toString)
+        assert(names.filter(col("VALUE") === "glucose-6-phosphatase catalytic subunit 1").count() == 1)
+        val synonyms = spark.read.parquet((out / "attributes" / "has-synonym.parquet").toString)
+        assert(synonyms.filter(col("VALUE") === "G6PC1" && col("L1") === "g6pc1").count() == 1)
+        val taxonEdges = spark.read.parquet((out / "relations" / "in-taxon.parquet").toString)
+        assert(taxonEdges.count() == 4)
+        assert(taxonEdges.filter(col("OBJECT_ID").isNotNull).isEmpty)
+        assert(taxonEdges.filter(col("TAXON_ID").isNull).isEmpty)
+        val xrefs = spark.read.parquet((out / "relations" / "database-cross-reference.parquet").toString)
+        assert(xrefs.count() == 2)
+        assert(!os.exists(out / "nodes"))
+        assert(!os.exists(out / "sources"))
+        assert(os.read(out / "LICENSE.md").contains("PolyForm Noncommercial"))
+        assert(os.read(out / "NOTICES.md").contains("Example upstream"))
       } finally os.remove.all(root)
     }
   }

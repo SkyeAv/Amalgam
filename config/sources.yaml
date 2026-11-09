@@ -4,7 +4,7 @@
 # NCBI's policy places no NCBI restrictions on molecular-data reuse but notes possible
 # submitter rights. Preserve the attribution; this is not blanket public-domain certification.
 # OBO licenses and PURLs checked 2026-10-29 against the OBO Foundry registry snapshot
-# (../BABEL/data/obo-registry-2026-10-29.yml) and Biolink 4.4.4 class id_prefixes.
+# (../BABEL/data/obo-registry-2026-10-29.yml) and Biolink 4.4.6 class id_prefixes.
 # Pins are the 2026-10-29 releases; a new upstream release changes the hash and must be
 # re-reviewed rather than silently accepted.
 schema_version: 1
@@ -282,7 +282,6 @@ sources:
     attribution: Mondo Disease Ontology (Monarch Initiative)
     reviewed_on: '2026-10-29'
     sha256: 2631e8e165d41def1a46749adb1ce0a336c8aba7f6bc0978729592cee8fed60b
-
 # Exclusions are not source declarations and can never produce rows:
 # - GTDB: CC-BY-SA, replaced by NCBI Taxonomy raw data.
 # - GARD: redistribution terms not verified in this review.

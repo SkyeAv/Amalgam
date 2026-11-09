@@ -3,16 +3,16 @@
 # collapses into the shared "other-taxa" bucket so long-tail taxa don't multiply
 # shuffle rows. Promote a taxon here when its cliques matter to you.
 major_taxa:
-  - NCBITaxon:9606   # Homo sapiens — dominant in every biomedical source
-  - NCBITaxon:10090  # Mus musculus — primary model organism
-  - NCBITaxon:10116  # Rattus norvegicus — common model organism
-  - NCBITaxon:7955   # Danio rerio — zebrafish, common in gene sources
-  - NCBITaxon:7227   # Drosophila melanogaster — common in gene sources
-  - NCBITaxon:6239   # Caenorhabditis elegans — common in gene sources
-  - NCBITaxon:4932   # Saccharomyces cerevisiae — common in gene sources
-  - NCBITaxon:562    # Escherichia coli — common in protein sources
+  - NCBITaxon:9606 # Homo sapiens - dominant in every biomedical source
+  - NCBITaxon:10090 # Mus musculus - primary model organism
+  - NCBITaxon:10116 # Rattus norvegicus - common model organism
+  - NCBITaxon:7955 # Danio rerio - zebrafish, common in gene sources
+  - NCBITaxon:7227 # Drosophila melanogaster - common in gene sources
+  - NCBITaxon:6239 # Caenorhabditis elegans - common in gene sources
+  - NCBITaxon:4932 # Saccharomyces cerevisiae - common in gene sources
+  - NCBITaxon:562 # Escherichia coli - common in protein sources
 
-# Taxon allowlist — Tablassert fullmap parity (rust/src/fullmap.rs
+# Taxon allowlist - Tablassert fullmap parity (rust/src/fullmap.rs
 # retain_for_taxon_allowlist): when non-empty, a clique whose valid taxa
 # (positive NCBITaxon ids; NCBITaxon:0 and malformed values are not valid)
 # are ALL outside this list is dropped at ingest. Taxonless cliques and
@@ -21,18 +21,19 @@ major_taxa:
 # Same top-100 list as Tablassert's data/experimental_taxa.yaml, which was
 # generated from in_taxon node frequencies in MultiomicsNext +
 # MultiomicsHarness (descending frequency, ascending id on ties). Kept as
-# NCBITaxon CURIEs to match BABEL row shapes.
+# NCBITaxon CURIEs to match BABEL row shapes. The compact graph retains the first 25
+# entries in this exact order and assigns dictionary IDs 1-25; it never reranks by gene counts.
 taxon_allowlist:
-  - NCBITaxon:9606    # rank 1, Homo sapiens
-  - NCBITaxon:10090   # rank 2, Mus musculus
-  - NCBITaxon:9913    # rank 3, Bos taurus
-  - NCBITaxon:559292  # rank 4, S. cerevisiae S288C
-  - NCBITaxon:3702    # rank 5, Arabidopsis thaliana
-  - NCBITaxon:185431  # rank 6
-  - NCBITaxon:69293   # rank 7
-  - NCBITaxon:7227    # rank 8, Drosophila melanogaster
-  - NCBITaxon:208964  # rank 9
-  - NCBITaxon:386585  # rank 10
+  - NCBITaxon:9606 # rank 1, Homo sapiens
+  - NCBITaxon:10090 # rank 2, Mus musculus
+  - NCBITaxon:9913 # rank 3, Bos taurus
+  - NCBITaxon:559292 # rank 4, S. cerevisiae S288C
+  - NCBITaxon:3702 # rank 5, Arabidopsis thaliana
+  - NCBITaxon:185431 # rank 6
+  - NCBITaxon:69293 # rank 7
+  - NCBITaxon:7227 # rank 8, Drosophila melanogaster
+  - NCBITaxon:208964 # rank 9
+  - NCBITaxon:386585 # rank 10
   - NCBITaxon:1069680
   - NCBITaxon:4896
   - NCBITaxon:1186058
@@ -50,7 +51,7 @@ taxon_allowlist:
   - NCBITaxon:2492962
   - NCBITaxon:69
   - NCBITaxon:333
-  - NCBITaxon:6239    # Caenorhabditis elegans
+  - NCBITaxon:6239 # Caenorhabditis elegans
   - NCBITaxon:62977
   - NCBITaxon:69222
   - NCBITaxon:114398

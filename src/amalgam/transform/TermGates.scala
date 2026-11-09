@@ -10,6 +10,29 @@ import scala.util.matching.Regex
   */
 object TermGates {
 
+  case class Normalized(cleaned: String, l1: String, l2: String)
+
+  /** Tablassert `emit_term` order: cleaned gates, L1 dead-term gate, then conditional L2 gates. */
+  def normalize(raw: String, cfg: amalgam.config.TextConfig.Config): Option[Normalized] = {
+    val cleaned = NameKey.clean(raw)
+    if (!tokenQc(cleaned, cfg.bannedSubstrings) || isDeadTerm(cleaned, cfg.deadTerms, cfg.compiledExcludeNameRegex))
+      None
+    else {
+      val l1 = NameKey.l1(cleaned)
+      if (isDeadTerm(l1, cfg.deadTerms, cfg.compiledExcludeNameRegex)) None
+      else {
+        val candidate = NameKey.l2FromL1(l1)
+        val l2 =
+          if (
+            candidate.nonEmpty && candidate != l1 && tokenQc(candidate, cfg.bannedSubstrings) &&
+            !isDeadTerm(candidate, cfg.deadTerms, cfg.compiledExcludeNameRegex)
+          ) candidate
+          else null
+        Some(Normalized(cleaned, l1, l2))
+      }
+    }
+  }
+
   /** Reject empty terms, terms containing tab/CR/LF, and terms containing any banned substring (literal needles on the
     * cleaned lowercase form).
     */

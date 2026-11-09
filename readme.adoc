@@ -13,9 +13,9 @@ ____
 Within a given *class x taxon scope*, a synonym belongs to exactly *one* CURIE.
 ____
 
-The dataset ships *original strings* with junk filtered out. Normalization (stemming, level keys) is deliberately
-NOT done here — downstream consumers (e.g. Tablassert's fullmap DB) own the real NLP. This codebase contains no
-stemmer.
+The dataset ships *original strings* with junk filtered out. Legacy `cliques` exports use strip-only matching.
+The edge-first `graphRun` export implements Tablassert-compatible Porter2 normalization and L1/L2 keys under
+`config/text.yaml`; it preserves original values and never merges vertices through text normalization.
 
 Source code: https://github.com/SkyeAv/Amalgam[SkyeAv/Amalgam] (public GitHub repository).
 The Scala package and Mill module are `amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
@@ -171,14 +171,10 @@ The same commit removes obsolete clique/crossref parquet files and the old singl
 Audit files, local metrics and interrupted-write debris stay local. Existing runs must be regenerated.
 Run upload-contract tests offline with `uv run --with pyyaml python -m unittest discover -s scripts -p 'test_publish_hf.py'`.
 
-Amalgam code and original compilation rights (selection and arrangement, to the extent protectable)
-are licensed under https://polyformproject.org/licenses/noncommercial/1.0.0[PolyForm Noncommercial 1.0.0].
-See `LICENSE` for the unmodified license and `LICENSING.md` for scope.
-Upstream data is not relicensed; independently available upstream rights remain unchanged.
-The generated `LICENSE.md` preserves upstream terms, including attribution/share-alike and restricted-use resources.
-Previously distributed Apache-2.0 versions retain their existing grants.
-A license notice grants no redistribution rights; confirm authorization before public publication.
-Per-synonym provenance is not exported, so dropping restricted-prefix leaders alone cannot establish compliance.
+The complete final Amalgam metaontology graph is licensed under
+https://polyformproject.org/licenses/noncommercial/1.0.0[PolyForm Noncommercial 1.0.0].
+See `LICENSE` for the unmodified license and `LICENSING.md` for scope. Required source acknowledgments are
+preserved separately in `NOTICES.md`.
 
 `make run ARGS="crossrefs --out <run> --top 200 --profile wenceslaus"` writes
 `crossref-report/summary.tsv` (edge and distinct-node counts by predicate, source
@@ -191,6 +187,71 @@ The existing BABEL/custom/GTDB ingest cache stays reusable. Additional sources
 are loaded as a small fresh layer each run. A prefix scan rejects overlapping
 core leaders rather than silently creating duplicate CURIEs. Use a new output
 directory for each run; sidecars from old runs are not a source of truth.
+
+== Manifest-only compact graph
+
+`graphDownload --raw-root <dir>` installs the reviewed raw inputs in `config/sources.yaml`.
+`graphRun --raw-root <dir> --out <fresh-run> --profile wenceslaus` validates them and writes a fresh graph.
+The Biolink model is pinned to 4.4.6 in `config/model.yaml` with an exact SHA-256.
+
+The schema-version-6 export has five table families: `relations`, `attributes`, `categories`, `predicates` and
+`taxa`, with 31 parquet files. There is no nodes or source/licensing parquet. Every vertex has a deterministic
+full UUIDv5 under the committed AMALGAM namespace; integer dictionary IDs are lookup keys, not vertex identities.
+`vertex-ids.tsv` preserves canonical keys and original CURIEs.
+
+`relations` stores full subject UUIDs and compact predicate IDs. Ordinary relations store full object UUIDs.
+`has-category` stores null `OBJECT_ID` plus `CATEGORY_ID`; `in-taxon` and `never-in-taxon` store null `OBJECT_ID`
+plus `TAXON_ID`. A TigerGraph loader joins those keys to dictionary `VERTEX_ID` values. Other object columns are
+null exactly as declared in `config/graph.yaml`.
+
+`attributes` stores original name, synonym and definition values with Tablassert-compatible L1/L2 keys.
+`categories` contains 19 rows, `predicates` contains 25 relation and 3 attribute rows, and `taxa` contains the
+first 25 entries from the Tablassert-derived `config/taxa.yaml` allowlist in their declared order. Genes outside
+that set, nonselected taxon vertices and their incident edges are removed. Physical filenames use kebab-case;
+Hugging Face split identifiers use underscores.
+
+`config/ontology.yaml`, `config/transforms.yaml` and `config/text.yaml` pin the vocabulary, exact 59-to-25
+predicate condensation and text policy. `conflicts.tsv` records arbitration losses. Duplicate UUIDs, dangling
+keys, invalid object nullability, missing categories/names and predicate-kind mismatches fail the run.
+The complete final graph ships the unmodified PolyForm Noncommercial 1.0.0 text as `LICENSE.md`; `NOTICES.md`
+preserves required source acknowledgments.
+
+`scripts/publish_graph_hf.py` validates source/model pins, schemas, row counts and the exact ordered taxon
+dictionary before upload. It publishes the exact pinned model and source configurations alongside the tables.
+
+=== Two-node Spark cluster without sudo
+
+The `wenceslaus-cluster` profile uses a 70-core worker on `wenceslaus`, a 32-core worker on `hypatia`, and three
+32-core executors. Arbitrary inter-host ports are blocked. `scripts/graph-cluster-tunnel.sh` therefore forwards the
+loopback-advertised driver, master, and block managers over SSH; the profile is not valid without that tunnel.
+`wenceslaus` advertises `localhost` and `hypatia` advertises `127.0.0.1`; the distinct Spark host names prevent
+incorrect host-local shuffle reads. The two `wenceslaus` block managers use 17080 and 17081. Reverse forwards occupy
+those ports on `hypatia`, so its block manager advances to 17082, which is forwarded back from `wenceslaus`. No sudo
+or firewall change is required.
+
+Use the official Spark 4.0.1 distribution with the system JDK on both hosts. The Nix JDK on `wenceslaus` fails Hadoop's
+native `UnixSystem.getUsername()` lookup. The host-local service helpers are
+`/users/sgoetz/amalgam/run-spark-master.sh` on `wenceslaus` and `run-spark-worker.sh` on each host. Start the master
+and tunnel on `wenceslaus`, then start one worker on each host, all in separate tmux sessions:
+
+[source,sh]
+----
+tmux new-session -d -s amalgam-spark-master /users/sgoetz/amalgam/run-spark-master.sh
+tmux new-session -d -s amalgam-spark-tunnel scripts/graph-cluster-tunnel.sh
+tmux new-session -d -s amalgam-spark-worker /users/sgoetz/amalgam/run-spark-worker.sh
+----
+
+Raw inputs must be identical at `/users/sgoetz/amalgam/graph/raw` on both hosts. Worker shuffle uses local RAID/SSD
+through `SPARK_LOCAL_DIRS`. Parquet output must be visible at one absolute path on both hosts because the driver
+concatenates worker-written parts. On `wenceslaus`, `/users/sgoetz/amalgam/shared` is an SSHFS mount of
+`hypatia:/15TB_2/sgoetz/amalgam/shared`; on `hypatia`, that same path symlinks to `/15TB_2/sgoetz/amalgam/shared`.
+Use the system OpenSSH binary for SSHFS (`sshfs -o ssh_command=/usr/bin/ssh ...`).
+
+After source changes, run `make assembly` and copy `out/cluster/assembly.dest/out.jar` to
+`/users/sgoetz/amalgam/out.jar`. `/users/sgoetz/amalgam/run-graph-cluster.sh` runs the full graph with
+`spark-submit`, the identical raw paths, and the shared output path. Keep the driver at 32 GB; executor memory is
+40 GB to fit current `hypatia` capacity. Restart the `hypatia` worker after a master restart because worker
+reconnection switches from the tunnel address to the master's advertised hostname.
 
 === Merge execution and benchmarking
 

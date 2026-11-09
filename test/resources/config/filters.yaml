@@ -29,8 +29,8 @@ drop_curie_prefixes_by_category: {}
 # the needles). Case-insensitive by construction (names are lowercased first).
 banned_substrings:
   - uncharacterized # fullmap token_qc parity: uninformative protein names
-  - hypothetical    # fullmap token_qc parity: predicted-but-unnamed proteins
-  - language        # UMLS junk: "X language", "Y programming language" CURIEs
+  - hypothetical # fullmap token_qc parity: predicted-but-unnamed proteins
+  - language # UMLS junk: "X language", "Y programming language" CURIEs
 
 # Exact-match drops on the cleaned lowercase term AND on its level-one key
 # (fullmap checks both). Baseline mirrors fullmap is_dead_term; the rest are
@@ -40,7 +40,7 @@ dead_terms:
   - none
   - nan
   - na
-  - "null"
+  - 'null'
   - unknown
   - not applicable
   - p_value

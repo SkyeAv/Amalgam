@@ -447,6 +447,10 @@ object Main {
       graphConfig: String = "config/graph.yaml",
       modelConfig: String = "config/model.yaml",
       predicateConfig: String = "config/predicates.yaml",
+      ontologyConfig: String = "config/ontology.yaml",
+      transformConfig: String = "config/transforms.yaml",
+      textConfig: String = "config/text.yaml",
+      taxaConfig: String = "config/taxa.yaml",
       master: Option[String] = None,
       profile: Option[String] = None
   ): Unit = {
@@ -460,7 +464,12 @@ object Main {
         os.Path(sourcesConfig, os.pwd),
         os.Path(graphConfig, os.pwd),
         os.Path(modelConfig, os.pwd),
-        os.Path(predicateConfig, os.pwd)
+        os.Path(predicateConfig, os.pwd),
+        os.Path(ontologyConfig, os.pwd),
+        os.Path(transformConfig, os.pwd),
+        os.Path(textConfig, os.pwd),
+        os.Path(taxaConfig, os.pwd),
+        requireComplete = true
       )
     finally spark.stop()
   }

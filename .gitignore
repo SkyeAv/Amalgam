@@ -1,5 +1,6 @@
 /out/
 /data/
+/node_modules/
 /.bsp/
 /.metals/
 __pycache__/
