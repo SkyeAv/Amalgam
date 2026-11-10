@@ -392,8 +392,7 @@ vertex_rules:
   taxon: { predicate: in-taxon, target: taxon-vertex }
 taxa:
   limit: 25
-  rank_by: ncbi-gene-info-distinct-gene-count
-  tie_break: numeric-taxon-id
+  selection: tablassert-experimental-taxa-order
   filter_genes: true
   filter_taxon_vertices: true
   drop_incident_edges: true
@@ -687,7 +686,7 @@ Keep any legally required third-party attribution notices in a separate non-parq
 - [ ] Verify 19 categories, 28 predicates, and 25 taxa with exact YAML definitions.
 - [ ] Query category definitions in TigerGraph and reconstruct an `AMALGAM:<ID>` CURIE without reading parquet dictionaries externally.
 - [ ] Verify every vertex has one category and one name, every relation/attribute references the correct predicate kind, object-column nullability follows the predicate split, and the TigerGraph loader resolves category/taxon integer keys to the correct full UUID object endpoints.
-- [ ] Verify top-25 taxon ranking, gene filtering, taxon filtering, and removal of all incident dangling edges.
+- [x] Verify the first 25 Tablassert-derived taxa in declared order, gene filtering, taxon filtering, and removal of all incident dangling edges.
 - [ ] Verify every original predicate transform and every reversed endpoint pair against small fixtures.
 - [ ] Restore historical Porter2, lowercase, quote-cleaning, L1/L2, admission-gate, and scoped-arbitration regression tests; verify original VALUE strings remain unchanged.
 - [ ] Check in and run byte-for-byte golden tests against Tablassert commit `1285c690b6a88b42820535472ac1364010a99988` / `rust-stemmers` 1.2.0, including `pancreatic cancer -> cancer pancreat -> cancerpancreat`, Unicode lowercase, Unicode whitespace, quote fixpoints, digit/punctuation pass-through, sorted/deduplicated tokens, and conditional-L2 gates.
@@ -705,7 +704,7 @@ Keep any legally required third-party attribution notices in a separate non-parq
 
 - Whether the 25 condensed relation predicates and 3 attribute predicates preserve enough semantic detail for downstream users.
 - Whether literal-valued attribute edges are the desired TigerGraph representation, or whether names/synonyms should become vertex properties during loading.
-- Whether top-25 gene-ranked taxon filtering produces the intended gene and taxonomy coverage.
+- Resolved: raw gene-count ranking produced plant- and amphibian-heavy outliers. The published graph now uses the first 25 taxa in the Tablassert-derived `config/taxa.yaml` order, with independent dictionary UUID and scientific-name checks.
 - Whether canonical full UUID strings and dictionary-backed vertices satisfy TigerGraph `STRING` primary-ID loading and query requirements.
 - Whether removing the nodes file and all source/license columns remains acceptable.
 
@@ -718,3 +717,14 @@ UUIDv5 preserves the complete 128-bit UUID representation, with **122 variable b
 The chosen namespace gives deterministic IDs: the same namespace and canonical kind/key always yield the same UUID. No persistent counter, per-category capacity, random retry loop, or eight-digit suffix is needed. UUIDv5 is an identity mechanism, not a security token; it uses SHA-1 and is not designed to resist adversarial collision attacks.
 
 Store the full canonical 36-character UUID string for TigerGraph interoperability. Its uncompressed representation is larger than an eight-byte integer, and random-looking UUIDs compress less well than sequential counters. Measure that storage cost rather than claiming the UUID change saves space. No bits are discarded to reduce file size.
+
+## Completed schema-6 validation and publication (2026-11-10)
+
+- Source commit: `08f7cb07d296cd1ebb4a89275382b2d3d0b254c9`.
+- Quality gate: wenceslaus `make check` passed scalafix, scalafmt, YAML lint, 14 Python publisher tests, and the full Scala suite. Independent code review passed the taxon-selection and publisher contracts.
+- Fresh execution: `graphRun --profile wenceslaus` completed on `local[64]` after a separate cluster attempt failed from an executor heartbeat timeout. The retry used no remote executors and produced no mixed-source fallback.
+- Artifact: 30,851,469 vertices; 47,406,754 relations; 70,733,083 attributes; 19 categories; 28 predicates; 25 taxa. The 31 parquet files total 4,798,406,081 bytes.
+- Taxa: IDs 1-5 are Homo sapiens, Mus musculus, Bos taurus, Saccharomyces cerevisiae S288C, and Arabidopsis thaliana; ID 25 is Escherichia phage T1. All UUIDv5 values and scientific names were independently recomputed.
+- Independent artifact audit: 31 parquet files and 47 staged files passed schema, inventory, manifest, source/model pin, taxon nullability, dictionary, and licensing checks. Approval hash: `43950591adf5bd032c57229437618132b0cac07b8a7fe14450a1a4aa37ea05c0`.
+- Publication: Hugging Face `SkyeAv/amalgam` revision `284dc7ec0cefbecc5cce02b96b29cc5957a3fa4f`.
+- Post-publication verification: remote `taxa/taxa.parquet` SHA-256 `0f48a23aa11091d9a6829f186088415c75ab163ce344148fa8f7c7e9fc091059`, `README.md` SHA-256 `530daee4a625eb7f00805a62d5ba6075b0049da180e7994516747eb47601c695`, and `taxa.yaml` SHA-256 `4335715b238469bd08324b18db9b8419b11f076bd28dbae62265dccdaeed68f7` exactly match the validated staging files. The first verification request encountered propagation 404; a read-only retry succeeded without another upload.
