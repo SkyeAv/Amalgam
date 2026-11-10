@@ -1,6 +1,6 @@
-"""Convert, validate, and publish a lossless int32-reference Amalgam graph.
+"""Convert, validate, and publish Amalgam's canonical int32-reference graph.
 
-The schema-6 files remain untouched. The additive compact representation stores one
+The local schema-6 intermediate is never published. The canonical representation stores one
 binary16 UUID dictionary and replaces repeated UUID references with int32 dictionary IDs.
 Full conversion builds global in-memory indexes and runs on wenceslaus, not the laptop.
 """
@@ -21,7 +21,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 
-from publish_graph_hf import TABLES, TYPES, split_name
+from graph_provenance_hf import (
+    TABLES, TYPES, card_metadata, metadata_names, split_name, stage_metadata,
+    validate_run, validate_staged_metadata,
+)
 
 VERTICES = "vertices/vertices.parquet"
 CONFLICTS = "conflicts/conflicts.parquet"
@@ -464,145 +467,184 @@ def validate(root, baseline, compact, batch_size=100_000):
     }
 
 
-def card_metadata(text):
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        raise ValueError("base dataset card has no YAML frontmatter")
-    for index, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            return yaml.safe_load("".join(lines[1:index])), "".join(lines[index + 1:])
-    raise ValueError("base dataset card has no closing frontmatter boundary")
 
-
-def compact_card(base_card, manifest):
-    metadata, body = card_metadata(base_card)
-    configs = metadata.setdefault("configs", [])
-    if any(config.get("config_name", "").startswith("compact_") for config in configs):
-        raise ValueError("base card already contains a compact config")
+def canonical_card(manifest):
+    configs = []
     for family in TABLES:
         prefix = f"{family}/"
-        files = sorted(
-            path for path in manifest["compact"]["row_counts"] if path.startswith(prefix)
-        )
+        files = sorted(path for path in manifest["compact"]["row_counts"] if path.startswith(prefix))
         if not files:
-            raise ValueError(f"compact family is empty: {family}")
+            raise ValueError(f"canonical family is empty: {family}")
         configs.append({
-            "config_name": f"compact_{family}",
-            "data_files": [
-                {"split": split_name(Path(path)), "path": f"compact/{path}"} for path in files
-            ],
+            "config_name": family,
+            **({"default": True} if family == "relations" else {}),
+            "data_files": [{"split": split_name(Path(path)), "path": path} for path in files],
         })
     for family, path in (("vertices", VERTICES), ("conflicts", CONFLICTS)):
         configs.append({
-            "config_name": f"compact_{family}",
-            "data_files": [{"split": family, "path": f"compact/{path}"}],
+            "config_name": family,
+            "data_files": [{"split": family, "path": path}],
         })
-    section = f"""
-## Compact int32 encoding
+    metadata = {
+        "pretty_name": "Amalgam",
+        "license": "other",
+        "license_name": "polyform-noncommercial-1.0.0",
+        "license_link": "LICENSE.md",
+        "configs": configs,
+        "tags": ["biology", "biomedical", "knowledge-graph", "tigergraph"],
+    }
+    body = f"""# Amalgam
 
-The `compact_*` configs are an additive, lossless representation of the same corrected graph.
-The schema-6 configs and files remain available.
+An edge-first biomedical metaontology for TigerGraph, built from SHA-256-pinned raw sources.
+The complete final graph is licensed under PolyForm Noncommercial 1.0.0. See LICENSE.md.
+Upstream notices are preserved in NOTICES.md. Cross-references are typed associations, never
+equivalence assertions.
 
-- `compact/vertices/vertices.parquet` maps one-based int32 `ID` values to `KIND`, `KEY`, `NAME`,
-  and `VERTEX_ID`. IDs are assigned in ascending `(KIND, KEY)` order and are dictionary keys,
-  not stable identities.
-- `VERTEX_ID` is unannotated `fixed_size_binary[16]` containing RFC 4122 big-endian UUID bytes.
-  Decode with `uuid.UUID(bytes=value)`; the original 36-character UUIDv5 is reconstructed exactly.
-- `SUBJECT_ID`, `OBJECT_ID`, `VERTEX_ID`, and conflict `WINNER_ID` in the other compact tables
-  are int32 references to `vertices.ID`. Null references remain null. Predicate, category, and
-  taxon IDs remain their original int32 dictionary keys.
-- All literal values, L1/L2 keys, row ordering, predicate kinds, null masks, and Tablassert
-  taxon ranks are unchanged. The original 31 tables plus typed vertex and conflict audits
-  form 33 compact parquet files. Compression is Zstandard level 9.
-- Baseline payload: {manifest['baseline']['total_bytes']} bytes including 31 parquet files
-  and two TSV audits. Compact payload: {manifest['compact']['total_bytes']} bytes across
-  33 parquet files. Savings: {manifest['savings_bytes']} bytes
-  ({manifest['savings_fraction']:.2%}).
+## Canonical int32 encoding
 
-Join compact relation and attribute references to `compact_vertices.ID` when loading.
-TigerGraph loaders can use the int32 dictionary IDs directly; UUID text is optional.
-TigerGraph's no-NULL loading constraint still requires materializing nullable columns before load.
+The seven configs are the complete graph. No legacy string-UUID or TSV artifacts are published.
+
+- `vertices/vertices.parquet` maps one-based int32 `ID` values to `KIND`, `KEY`, `NAME`, and
+  `VERTEX_ID`. IDs follow ascending `(KIND, KEY)` order and are dictionary keys, not identities.
+- Vertex `VERTEX_ID` is unannotated `fixed_size_binary[16]` containing RFC 4122 big-endian UUID
+  bytes. Decode with `uuid.UUID(bytes=value)` to reconstruct the exact UUIDv5 text.
+- `SUBJECT_ID`, `OBJECT_ID`, `VERTEX_ID`, and conflict `WINNER_ID` in other tables are int32
+  references to `vertices.ID`. Null references remain null. Predicate, category, and taxon IDs
+  remain their original int32 dictionary keys.
+- All literal values, L1/L2 keys, row ordering, predicate kinds, null masks, and Tablassert taxon
+  ranks are preserved. The 33 parquet files use Zstandard level 9.
+- Validated payload: {manifest['compact']['total_bytes']} bytes. The local intermediate comparison
+  baseline was {manifest['baseline']['total_bytes']} bytes including two TSV audits; savings are
+  {manifest['savings_bytes']} bytes ({manifest['savings_fraction']:.2%}).
+
+Join relation and attribute references to `vertices.ID` when loading. TigerGraph loaders can use
+the int32 dictionary IDs directly; UUID text is optional. TigerGraph's no-NULL loading constraint
+still requires materializing nullable columns before load.
+
+## Loading
+
+```python
+from datasets import load_dataset
+relations = load_dataset("SkyeAv/amalgam", "relations", split="subclass_of", streaming=True)
+vertices = load_dataset("SkyeAv/amalgam", "vertices", split="vertices", streaming=True)
+```
+
+Physical filenames use kebab-case; HF split identifiers use underscores. `has-category`, `in-taxon`,
+and `never-in-taxon` use null `OBJECT_ID` and resolve their object through `CATEGORY_ID` or `TAXON_ID`.
 """
     frontmatter = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=False)
-    return f"---\n{frontmatter}---\n\n{body.lstrip()}{section}"
+    return f"---\n{frontmatter}---\n\n{body}"
 
 
-def prepare(root, baseline, compact, base_card, staging, batch_size=100_000):
-    """Validate and stage only additive compact files plus the merged dataset card."""
+def prepare(root, baseline, compact, staging, batch_size=100_000):
+    """Validate and stage only the canonical graph plus legal and provenance metadata."""
     root, baseline, compact, staging = Path(root), Path(baseline), Path(compact), Path(staging)
     if staging.exists():
-        raise ValueError(f"compact staging already exists: {staging}")
+        raise ValueError(f"canonical staging already exists: {staging}")
     manifest = json.loads((compact / MANIFEST).read_text(encoding="utf-8"))
     if not manifest.get("lossless"):
-        raise ValueError("compact artifact has no lossless validation verdict")
+        raise ValueError("canonical artifact has no lossless validation verdict")
     if manifest["savings_bytes"] <= 0:
-        raise ValueError("compact artifact must be smaller than the baseline payload")
+        raise ValueError("canonical artifact must be smaller than the baseline payload")
     report = validate(root, baseline, compact, batch_size=batch_size)
     if report["savings_bytes"] <= 0:
-        raise ValueError("validated compact artifact is not smaller")
+        raise ValueError("validated canonical artifact is not smaller")
     if report["compact"] != manifest["compact"] or report["baseline"] != manifest["baseline"]:
-        raise ValueError("compact manifest differs from fresh validation")
+        raise ValueError("canonical manifest differs from fresh validation")
     staging.mkdir(parents=True)
-    shutil.copytree(compact, staging / "compact")
-    card = compact_card(Path(base_card).read_text(encoding="utf-8"), manifest)
-    (staging / "README.md").write_text(card, encoding="utf-8")
+    shutil.copytree(compact, staging, dirs_exist_ok=True)
+    stage_metadata(baseline, root, staging)
+    (staging / "README.md").write_text(canonical_card(manifest), encoding="utf-8")
     files = sorted(path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file())
-    if len(files) != 35:
-        raise ValueError(f"unexpected compact staging inventory: {len(files)} files")
+    if len(files) != 48:
+        raise ValueError(f"unexpected canonical staging inventory: {len(files)} files")
     return files
 
 
 def validate_staging(staging):
-    """Check the exact additive inventory and card before any network side effect."""
+    """Check the exact canonical inventory, configs, and content hashes before network side effects."""
     staging = Path(staging)
-    manifest = json.loads((staging / "compact" / MANIFEST).read_text(encoding="utf-8"))
+    manifest = json.loads((staging / MANIFEST).read_text(encoding="utf-8"))
     if not manifest.get("lossless") or manifest.get("savings_bytes", 0) <= 0:
         raise ValueError("staging manifest is not a validated smaller artifact")
-    expected = {"README.md", f"compact/{MANIFEST}"}
-    expected |= {f"compact/{path}" for path in manifest["compact"]["row_counts"]}
+    model_pin = yaml.safe_load((staging / "model.yaml").read_text(encoding="utf-8"))
+    expected = {"README.md", MANIFEST, *metadata_names(model_pin)}
+    expected |= set(manifest["compact"]["row_counts"])
     actual = {path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file()}
     if actual != expected:
-        raise ValueError("compact staging inventory differs from its manifest")
+        raise ValueError("canonical staging inventory differs from its manifest")
     metadata, _ = card_metadata((staging / "README.md").read_text(encoding="utf-8"))
-    compact_paths = {
-        entry["path"]
-        for config in metadata["configs"]
-        if config["config_name"].startswith("compact_")
-        for entry in config["data_files"]
-    }
-    if compact_paths != expected - {"README.md", f"compact/{MANIFEST}"}:
-        raise ValueError("dataset card compact data_files differ from staging")
+    configs = metadata["configs"]
+    if [config["config_name"] for config in configs] != [*TABLES, "vertices", "conflicts"]:
+        raise ValueError("dataset card must declare exactly the seven canonical configs")
+    if any(config["config_name"].startswith("compact_") for config in configs):
+        raise ValueError("compact_ config prefixes are forbidden")
+    data_paths = {entry["path"] for config in configs for entry in config["data_files"]}
+    if data_paths != set(manifest["compact"]["row_counts"]):
+        raise ValueError("dataset card data_files differ from staging")
     for relative, expected_hash in manifest["compact"]["sha256"].items():
-        if file_sha256(staging / "compact" / relative) != expected_hash:
+        if file_sha256(staging / relative) != expected_hash:
             raise ValueError(f"staged parquet SHA-256 mismatch: {relative}")
     return sorted(actual)
 
 
-def publish(staging, repo_id="SkyeAv/amalgam"):
-    """Add compact files in one parent-pinned commit; never delete schema-6 files."""
-    from huggingface_hub import CommitOperationAdd, HfApi
+def noncanonical_artifacts(paths, canonical_files):
+    """List data paths forbidden after canonical publication; metadata is never included."""
+    canonical = set(canonical_files)
+    return sorted(
+        path for path in set(paths)
+        if path.startswith("compact/")
+        or (path.endswith(".parquet") and path not in canonical)
+        or (path.endswith(".tsv") and path not in canonical)
+    )
 
-    staging = Path(staging)
-    validate_staging(staging)
-    files = sorted(path for path in staging.rglob("*") if path.is_file())
+def publication_plan(staged_files, current_files):
+    """Return canonical additions and explicit deletion of every noncanonical data artifact."""
+    return sorted(set(staged_files)), noncanonical_artifacts(current_files, staged_files)
+
+def publish(root, baseline, staging, repo_id="SkyeAv/amalgam", expected_parent=None):
+    """Make compact parquet canonical in one parent-pinned commit with explicit legacy deletions."""
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi, RepoFile
+
+    root, baseline, staging = Path(root), Path(baseline), Path(staging)
+    staged = validate_staging(staging)
+    validate_staged_metadata(baseline, root, staging)
+    provenance = validate_run(baseline, root)
+    manifest = json.loads((staging / MANIFEST).read_text(encoding="utf-8"))
+    source_hash = hashlib.sha256((baseline / "run_manifest.json").read_bytes()).hexdigest()
+    if manifest["source_run_manifest_sha256"] != source_hash:
+        raise ValueError("canonical manifest differs from the validated source run")
+    for family in TABLES:
+        rows = sum(
+            count for path, count in manifest["compact"]["row_counts"].items()
+            if path.startswith(f"{family}/")
+        )
+        if rows != provenance["stages"][family]:
+            raise ValueError(f"canonical row count differs from source run: {family}")
+
     api = HfApi()
     info = api.dataset_info(repo_id)
+    if expected_parent is None or info.sha != expected_parent:
+        raise ValueError(f"HF parent mismatch: expected {expected_parent}, found {info.sha}")
+    current_files = {
+        item.path for item in api.list_repo_tree(repo_id, repo_type="dataset", revision=info.sha, recursive=True)
+        if isinstance(item, RepoFile)
+    }
+    additions, deletions = publication_plan(staged, current_files)
     operations = [
-        CommitOperationAdd(
-            path_in_repo=path.relative_to(staging).as_posix(),
-            path_or_fileobj=str(path),
-        )
-        for path in files
-    ]
-    api.create_commit(
+        CommitOperationAdd(path_in_repo=path, path_or_fileobj=str(staging / path))
+        for path in additions
+    ] + [CommitOperationDelete(path_in_repo=path) for path in deletions]
+    commit = api.create_commit(
         repo_id=repo_id,
         repo_type="dataset",
         operations=operations,
-        commit_message="Add lossless compact int32 graph encoding",
+        commit_message="Make compact int32 graph canonical",
         parent_commit=info.sha,
     )
-    revision = api.dataset_info(repo_id).sha
-    for name in ("README.md", "compact/manifest.json", "compact/taxa/taxa.parquet"):
+    revision = commit.oid
+    print(f"HF_REVISION={revision}", flush=True)
+    for name in ("README.md", MANIFEST, "taxa/taxa.parquet"):
         expected = (staging / name).read_bytes()
         url = f"https://huggingface.co/datasets/{repo_id}/resolve/{revision}/{name}"
         for attempt in range(12):
@@ -616,7 +658,15 @@ def publish(staging, repo_id="SkyeAv/amalgam"):
                 if error.code != 404 or attempt == 11:
                     raise
                 time.sleep(10)
-    print(revision)
+    after_files = {
+        item.path for item in api.list_repo_tree(repo_id, repo_type="dataset", revision=revision, recursive=True)
+        if isinstance(item, RepoFile)
+    }
+    if not set(additions).issubset(after_files) or set(deletions) & after_files:
+        raise ValueError(f"canonical HF inventory mismatch in commit {revision}")
+    leftovers = noncanonical_artifacts(after_files, additions)
+    if leftovers:
+        raise ValueError(f"noncanonical data artifacts remain in commit {revision}: {leftovers}")
     return revision
 
 
@@ -633,22 +683,24 @@ def main(argv=None):
     prepare_parser.add_argument("--root", type=Path, default=Path.cwd())
     prepare_parser.add_argument("--baseline", type=Path, required=True)
     prepare_parser.add_argument("--compact", type=Path, required=True)
-    prepare_parser.add_argument("--base-card", type=Path, required=True)
     prepare_parser.add_argument("--staging", type=Path, required=True)
     prepare_parser.add_argument("--batch-size", type=int, default=100_000)
     publish_parser = subcommands.add_parser("publish")
+    publish_parser.add_argument("--root", type=Path, default=Path.cwd())
+    publish_parser.add_argument("--baseline", type=Path, required=True)
     publish_parser.add_argument("--staging", type=Path, required=True)
     publish_parser.add_argument("--repo-id", default="SkyeAv/amalgam")
+    publish_parser.add_argument("--expected-parent", required=True)
     args = parser.parse_args(argv)
     if args.command == "convert":
         print(json.dumps(convert(args.root, args.baseline, args.compact, args.batch_size), indent=2))
     elif args.command == "validate":
         print(json.dumps(validate(args.root, args.baseline, args.compact, args.batch_size), indent=2))
     elif args.command == "prepare":
-        files = prepare(args.root, args.baseline, args.compact, args.base_card, args.staging, args.batch_size)
-        print(f"Validated and staged {len(files)} additive compact files at {args.staging}")
+        files = prepare(args.root, args.baseline, args.compact, args.staging, args.batch_size)
+        print(f"Validated and staged {len(files)} canonical files at {args.staging}")
     else:
-        publish(args.staging, args.repo_id)
+        publish(args.root, args.baseline, args.staging, args.repo_id, args.expected_parent)
 
 
 if __name__ == "__main__":

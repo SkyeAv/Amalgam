@@ -6,8 +6,8 @@ and typed cross-references organized by Biolink class. It integrates source onto
 their semantics; typed associations are not equivalence assertions.
 
 The Spark/Scala pipeline turns https://github.com/NCATSTranslator/Babel[BABEL] outputs (plus your own ontologies
-and hand-curated manual entries) into a Hugging Face dataset with `cliques` and `crossrefs` subsets, with one
-hard invariant:
+and hand-curated manual entries) into local clique tables and the canonical edge-first int32 graph published on
+Hugging Face, with one hard invariant:
 
 ____
 Within a given *class x taxon scope*, a synonym belongs to exactly *one* CURIE.
@@ -20,10 +20,10 @@ The edge-first `graphRun` export implements Tablassert-compatible Porter2 normal
 Source code: https://github.com/SkyeAv/Amalgam[SkyeAv/Amalgam] (public GitHub repository).
 The Scala package and Mill module are `amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
 
-Latest published build: https://huggingface.co/datasets/SkyeAv/amalgam[SkyeAv/amalgam] (public HF
-dataset; snapshot `2026jul22`, 138,885,412 cliques). Publish a fresh run with `make publish`.
+Latest published dataset: https://huggingface.co/datasets/SkyeAv/amalgam[SkyeAv/amalgam]. Use the reviewed
+canonical graph conversion, staging, and parent-pinned publication flow below.
 
-== Output
+== Legacy local clique output
 
 `cliques/<class>.parquet`, one row per surviving clique leader, one file/split per Biolink class.
 Split names use snake_case without `biolink:` (`Gene` becomes `gene`, `SmallMolecule` becomes `small_molecule`).
@@ -49,7 +49,7 @@ taxa also move such cliques out of the taxonless merge/arbitration scope into th
 human Ensembl-only genes arbitrate against BABEL-tagged human cliques (the namespace veto still guards merges).
 `validate` checks the cutoff on the shipped parquet.
 
-Beside the data: `run_manifest.json` (local stage metrics), `LICENSE.md` (upstream data terms), and `README.md` — a generated Hugging Face dataset card with
+Beside the data: `run_manifest.json` (local stage metrics), `LICENSE.md` (upstream data terms), and a legacy local `README.md` with
 frontmatter, schema docs, filter summary, and run stats. Pass `--audit` to also emit `conflicts.tsv`
 (arbitration audit) and `merges.tsv` (clique merge audit); they are impractical at BABEL scale, so they
 default off.
@@ -157,19 +157,10 @@ one file per source: `crossrefs/<source>.parquet`, columns
 
 Edges retain source CURIEs, not post-merge leaders; an obsolete term may appear
 only in `crossrefs/`. No crossref is used as a synonym or merge key in the main
-parquet. There are exactly two HF subsets: `cliques` (default) and `crossrefs`.
-If no source contributes edges, `crossrefs` has a schema-bearing zero-row `empty` split.
-Use `streaming=True` for that split; `datasets` rejects zero-row splits in materialized mode:
-
-----
-load_dataset("SkyeAv/amalgam", "cliques", split="gene")
-load_dataset("SkyeAv/amalgam", "crossrefs", split="clinvar")
-----
-
-`publish-hf.sh` validates the card and uploads only its exact declared files, `README.md` and `LICENSE.md`.
-The same commit removes obsolete clique/crossref parquet files and the old single-file layout.
-Audit files, local metrics and interrupted-write debris stay local. Existing runs must be regenerated.
-Run upload-contract tests offline with `uv run --with pyyaml python -m unittest discover -s scripts -p 'test_publish_hf.py'`.
+parquet. Legacy `run` writes local `cliques` and `crossrefs` subsets only; they are not published to
+`SkyeAv/amalgam`. If no source contributes edges, `crossrefs` has a schema-bearing zero-row `empty` split.
+The public HF dataset contains only the canonical int32 graph documented below. Audit files, local metrics and
+interrupted-write debris stay local.
 
 The complete final Amalgam metaontology graph is licensed under
 https://polyformproject.org/licenses/noncommercial/1.0.0[PolyForm Noncommercial 1.0.0].
@@ -188,16 +179,16 @@ are loaded as a small fresh layer each run. A prefix scan rejects overlapping
 core leaders rather than silently creating duplicate CURIEs. Use a new output
 directory for each run; sidecars from old runs are not a source of truth.
 
-== Manifest-only compact graph
+== Canonical compact graph
 
 `graphDownload --raw-root <dir>` installs the reviewed raw inputs in `config/sources.yaml`.
 `graphRun --raw-root <dir> --out <fresh-run> --profile wenceslaus` validates them and writes a fresh graph.
 The Biolink model is pinned to 4.4.6 in `config/model.yaml` with an exact SHA-256.
 
-The schema-version-6 export has five table families: `relations`, `attributes`, `categories`, `predicates` and
-`taxa`, with 31 parquet files. There is no nodes or source/licensing parquet. Every vertex has a deterministic
-full UUIDv5 under the committed AMALGAM namespace; integer dictionary IDs are lookup keys, not vertex identities.
-`vertex-ids.tsv` preserves canonical keys and original CURIEs.
+The local schema-version-6 intermediate has five table families: `relations`, `attributes`, `categories`,
+`predicates` and `taxa`, with 31 parquet files plus TSV audits. It is used to prove compact conversion losslessly
+and is never published. There is no nodes or source/licensing parquet. Every vertex has a deterministic full UUIDv5
+under the committed AMALGAM namespace; integer dictionary IDs are lookup keys, not vertex identities.
 
 `relations` stores full subject UUIDs and compact predicate IDs. Ordinary relations store full object UUIDs.
 `has-category` stores null `OBJECT_ID` plus `CATEGORY_ID`; `in-taxon` and `never-in-taxon` store null `OBJECT_ID`
@@ -216,13 +207,15 @@ keys, invalid object nullability, missing categories/names and predicate-kind mi
 The complete final graph ships the unmodified PolyForm Noncommercial 1.0.0 text as `LICENSE.md`; `NOTICES.md`
 preserves required source acknowledgments.
 
-`scripts/publish_graph_hf.py` validates source/model pins, schemas, row counts and the exact ordered taxon
-dictionary before upload. It publishes the exact pinned model and source configurations alongside the tables.
+`scripts/graph_provenance_hf.py` validates source/model pins, local intermediate schemas, row counts and the exact
+ordered taxon dictionary before publication. The canonical staging area includes the pinned model, source
+configurations, license and notices.
 
-=== Additive compact int32 encoding
+=== Canonical int32 encoding and publication
 
-`scripts/compact_graph_hf.py` converts a validated schema-6 run without changing the original files. The additive
-`compact/` representation has 33 parquet files: the original 31 tables plus typed vertex and conflict audits.
+`scripts/compact_graph_hf.py` converts and validates the local intermediate, then stages only the canonical
+representation at normal paths. Its 33 parquet files comprise 31 converted tables plus typed vertex and conflict
+audits.
 `vertices/vertices.parquet` assigns one-based int32 IDs in ascending `(KIND, KEY)` order and stores `KIND`, `KEY`,
 `NAME`, and each full UUID as unannotated `fixed_size_binary[16]` in RFC 4122 big-endian order. Decode bytes with
 `uuid.UUID(bytes=value)`. These int32 IDs are dictionary keys, not stable identities.
@@ -235,8 +228,8 @@ The converter reads every baseline and compact row to prove equivalence before w
 `lossless: true`. Size accounting includes the baseline's 31 parquet files plus `vertex-ids.tsv` and
 `conflicts.tsv`, compared with all 33 compact parquet files. Staging refuses a result that is not smaller.
 The corrected schema-6 baseline totals 7,962,705,449 bytes including both TSV audits; the published compact payload is
-4,235,688,222 bytes, a 3,727,017,227-byte (46.805916%) reduction. It is available from `SkyeAv/amalgam` revision
-`0558531533c1928daab4983e368e914f7bd4b86d` alongside every schema-6 file.
+4,235,688,222 bytes, a 3,727,017,227-byte (46.805916%) reduction. The canonical dataset is `SkyeAv/amalgam`
+revision `472e32d3399758f2e50e1cb9350524aa3a9b4f4a`; it contains no schema-6, `compact_`, or `compact/` artifacts.
 Full conversion builds global in-memory indexes; run it on wenceslaus, not the 30GB laptop.
 The TSV reader preserves Spark 4.0.1's literal unquoted backslashes, backslash-escaped quoted fields, and quoted LF
 values. Vertex audit names are checked against baseline `has-name`; dictionary display names are compared with their
@@ -248,15 +241,17 @@ equivalence.
 uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py convert \
   --root . --baseline out/schema6 --compact out/compact
 uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py prepare \
-  --root . --baseline out/schema6 --compact out/compact \
-  --base-card out/schema6-staging/README.md --staging out/compact-staging
+  --root . --baseline out/schema6 --compact out/compact --staging out/canonical-staging
+uv run --with huggingface_hub --with pyyaml --with pyarrow python scripts/compact_graph_hf.py publish \
+  --root . --baseline out/schema6 --staging out/canonical-staging \
+  --expected-parent <reviewed-current-hf-revision>
 ----
 
-The dataset card retains every schema-6 config and adds `compact_relations`, `compact_attributes`,
-`compact_categories`, `compact_predicates`, `compact_taxa`, `compact_vertices`, and `compact_conflicts`.
-`publish --staging out/compact-staging` uses a parent-pinned additive HF commit with no delete operations.
-Publishing still requires explicit approval. After any later schema-6 card republish, regenerate the compact card
-so its configs remain declared.
+The dataset card declares exactly `relations`, `attributes`, `categories`, `predicates`, `taxa`, `vertices`, and
+`conflicts`. There are no `compact_` prefixes or `compact/` paths. Publication uses one parent-pinned atomic commit;
+it replaces legacy parquet paths, deletes old `compact/*` and noncanonical parquet/TSV artifacts, and preserves
+legal/source metadata. The expected parent is mandatory, and any failed validation blocks all mutations. After the
+commit, read-only checks verify uploaded bytes and the absence of noncanonical artifacts.
 
 === Two-node Spark cluster without sudo
 

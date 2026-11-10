@@ -15,12 +15,14 @@ from compact_graph_hf import (
     VERTICES,
     convert,
     expected_inventory,
+    noncanonical_artifacts,
     prepare,
+    publication_plan,
     tsv_batches,
     validate,
     validate_staging,
 )
-from publish_graph_hf import TYPES
+from graph_provenance_hf import TYPES
 
 
 def write_spark_tsv(stream, fieldnames, rows):
@@ -41,14 +43,6 @@ class CompactGraphTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.repo = Path(__file__).resolve().parents[1]
         self.namespace = uuid.UUID("162143c9-fcda-461a-8859-b1ac5d87a9d0")
-        self.base_card = self.root / "base-card.md"
-        self.base_card.write_text(
-            "---\nlicense: other\nconfigs:\n"
-            "  - config_name: relations\n    default: true\n"
-            "    data_files: [{split: subclass_of, path: relations/subclass-of.parquet}]\n"
-            "---\n\n# Amalgam\n",
-            encoding="utf-8",
-        )
 
     def tearDown(self):
         self.temp.cleanup()
@@ -162,6 +156,8 @@ class CompactGraphTest(unittest.TestCase):
                 "VALUE": 'Conflict "value"\twith\\slash', "NAME_KEY": "entity 1", "LOSER_KEY": "TEST:loser",
                 "WINNER_ID": entities[0]["VERTEX_ID"],
             }])
+        (run / "LICENSE.md").write_bytes((self.repo / "LICENSE").read_bytes())
+        (run / "NOTICES.md").write_text("Fixture upstream notices\n", encoding="utf-8")
         manifest = {
             "stages": [],
             "extra": {
@@ -176,11 +172,11 @@ class CompactGraphTest(unittest.TestCase):
     def rewrite(self, path, table):
         pq.write_table(table, path)
 
-    def test_conversion_is_lossless_and_card_preserves_schema6(self):
+    def test_conversion_is_lossless_and_card_is_canonical(self):
         baseline = self.make_baseline()
         compact = self.root / "compact"
         convert(self.repo, baseline, compact, batch_size=64)
-        # The converter must prove every value and reference before allowing an additive HF config.
+        # The converter must prove every value and reference before canonical staging.
         report = validate(self.repo, baseline, compact, batch_size=64)
         self.assertTrue(report["lossless"])
         self.assertEqual(len(list(compact.rglob("*.parquet"))), 33)
@@ -210,18 +206,18 @@ class CompactGraphTest(unittest.TestCase):
         self.assertTrue(manifest["lossless"])
         self.assertLess(manifest["compact"]["total_bytes"], manifest["baseline"]["total_bytes"])
         staging = self.root / "staging"
-        files = prepare(self.repo, baseline, compact, self.base_card, staging, batch_size=64)
-        self.assertEqual(len(files), 35)
-        self.assertEqual(len(validate_staging(staging)), 35)
+        files = prepare(self.repo, baseline, compact, staging, batch_size=64)
+        self.assertEqual(len(files), 48)
+        self.assertEqual(len(validate_staging(staging)), 48)
+        self.assertFalse(any(path.startswith("compact/") or path.endswith(".tsv") for path in files))
         card = (staging / "README.md").read_text(encoding="utf-8")
         self.assertIn("fixed_size_binary[16]", card)
         self.assertIn("int32", card)
         metadata = yaml.safe_load(card.split("---\n", 2)[1])
-        names = {config["config_name"] for config in metadata["configs"]}
-        self.assertIn("relations", names)
-        self.assertIn("compact_relations", names)
-        self.assertIn("compact_vertices", names)
-        self.assertIn("compact_conflicts", names)
+        names = [config["config_name"] for config in metadata["configs"]]
+        self.assertEqual(names, ["relations", "attributes", "categories", "predicates", "taxa", "vertices", "conflicts"])
+        self.assertFalse(any(name.startswith("compact_") for name in names))
+        self.assertTrue(metadata["configs"][0]["default"])
 
     def test_spark_tsv_wire_format_preserves_unquoted_backslashes(self):
         path = self.root / "spark.tsv"
@@ -356,7 +352,7 @@ class CompactGraphTest(unittest.TestCase):
         compact = self.root / "compact"
         convert(self.repo, baseline, compact)
         with self.assertRaisesRegex(ValueError, "smaller"):
-            prepare(self.repo, baseline, compact, self.base_card, self.root / "staging")
+            prepare(self.repo, baseline, compact, self.root / "staging")
 
     def test_wrong_uuid_physical_width_fails(self):
         baseline = self.make_baseline(16)
@@ -382,8 +378,8 @@ class CompactGraphTest(unittest.TestCase):
         compact = self.root / "compact"
         convert(self.repo, baseline, compact)
         staging = self.root / "staging"
-        prepare(self.repo, baseline, compact, self.base_card, staging)
-        path = staging / "compact/manifest.json"
+        prepare(self.repo, baseline, compact, staging)
+        path = staging / "manifest.json"
         manifest = json.loads(path.read_text(encoding="utf-8"))
         manifest["lossless"] = False
         path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -395,10 +391,10 @@ class CompactGraphTest(unittest.TestCase):
         compact = self.root / "compact"
         convert(self.repo, baseline, compact)
         staging = self.root / "staging"
-        prepare(self.repo, baseline, compact, self.base_card, staging)
+        prepare(self.repo, baseline, compact, staging)
         path = staging / "README.md"
         path.write_text(path.read_text(encoding="utf-8").replace(
-            "compact/taxa/taxa.parquet", "compact/taxa/missing.parquet", 1), encoding="utf-8")
+            "taxa/taxa.parquet", "taxa/missing.parquet", 1), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "data_files differ"):
             validate_staging(staging)
 
@@ -412,15 +408,15 @@ class CompactGraphTest(unittest.TestCase):
         rows[0]["VALUE"] = "tampered"
         self.rewrite(path, pa.Table.from_pylist(rows, schema=schema))
         with self.assertRaisesRegex(ValueError, "value mismatch|name mismatch|manifest payload"):
-            prepare(self.repo, baseline, compact, self.base_card, self.root / "staging")
+            prepare(self.repo, baseline, compact, self.root / "staging")
 
     def test_staging_rejects_parquet_tamper(self):
         baseline = self.make_baseline()
         compact = self.root / "compact"
         convert(self.repo, baseline, compact)
         staging = self.root / "staging"
-        prepare(self.repo, baseline, compact, self.base_card, staging)
-        path = staging / "compact/taxa/taxa.parquet"
+        prepare(self.repo, baseline, compact, staging)
+        path = staging / "taxa/taxa.parquet"
         schema = pq.read_schema(path)
         rows = pq.read_table(path).to_pylist()
         rows[0]["NAME"] = "tampered"
@@ -434,14 +430,40 @@ class CompactGraphTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TSV is empty"):
             convert(self.repo, baseline, self.root / "compact")
 
-    def test_card_rejects_compact_config_collision(self):
+    def test_card_rejects_compact_config_prefix(self):
         baseline = self.make_baseline()
         compact = self.root / "compact"
         convert(self.repo, baseline, compact)
-        self.base_card.write_text(self.base_card.read_text(encoding="utf-8").replace(
+        staging = self.root / "staging"
+        prepare(self.repo, baseline, compact, staging)
+        path = staging / "README.md"
+        path.write_text(path.read_text(encoding="utf-8").replace(
             "config_name: relations", "config_name: compact_relations", 1), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "compact config"):
-            prepare(self.repo, baseline, compact, self.base_card, self.root / "staging")
+        with self.assertRaisesRegex(ValueError, "seven canonical configs"):
+            validate_staging(staging)
+
+    def test_publication_plan_removes_only_noncanonical_data(self):
+        baseline = self.make_baseline()
+        compact = self.root / "compact"
+        convert(self.repo, baseline, compact)
+        staging = self.root / "staging"
+        prepare(self.repo, baseline, compact, staging)
+        staged = validate_staging(staging)
+        current = set(staged) | {
+            ".gitattributes", "vertex-ids.tsv", "conflicts.tsv", "legacy/old.parquet",
+            "compact/manifest.json", "compact/relations/subclass-of.parquet",
+        }
+        additions, deletions = publication_plan(staged, current)
+        self.assertEqual(additions, staged)
+        self.assertEqual(noncanonical_artifacts(current, staged), deletions)
+        self.assertEqual(noncanonical_artifacts(set(staged) | {"POLYFORM-NONCOMMERCIAL-1.0.0.md"}, staged), [])
+        self.assertEqual(set(deletions), {
+            "vertex-ids.tsv", "conflicts.tsv", "legacy/old.parquet",
+            "compact/manifest.json", "compact/relations/subclass-of.parquet",
+        })
+        self.assertNotIn(".gitattributes", deletions)
+        self.assertNotIn("LICENSE.md", deletions)
+        self.assertNotIn("relations/subclass-of.parquet", deletions)
 
 
 if __name__ == "__main__":

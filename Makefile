@@ -1,4 +1,4 @@
-.PHONY: setup build assembly test test-cluster bench run run-local fmt fmt-check lint fix check publish clean
+.PHONY: setup build assembly test test-cluster bench run run-local fmt fmt-check lint fix check clean
 
 # Resolve dependencies and compile everything in parallel.
 setup:
@@ -16,7 +16,7 @@ assembly:
 # Run the test suite in parallel. Offline by construction: FixtureSnapshotProvider
 # throws on any non-local path, so no test can download anything.
 test:
-	uv run --with pyyaml --with pyarrow python -m unittest discover -s scripts -p 'test_publish*_hf.py'
+	uv run --with pyyaml --with pyarrow python -m unittest discover -s scripts -p 'test_*_hf.py'
 	./mill -j 0 amalgam.test
 
 # Start the local Spark master+worker, wait for registration, run ClusterSuite
@@ -58,11 +58,6 @@ fix:
 
 # Full local quality gate: lint (scalafix + scalafmt) then the offline suite.
 check: lint test
-
-# Publish a finished run to the public HF dataset (token from $HF_TOKEN):
-#   make publish OUT=out/fullrun-2026jul22
-publish:
-	./scripts/publish-hf.sh $(OUT)
 
 # Remove all build outputs.
 clean:

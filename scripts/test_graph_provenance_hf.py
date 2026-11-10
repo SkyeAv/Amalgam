@@ -1,4 +1,4 @@
-"""Offline publication regression tests using synthetic edge-first parquet tables."""
+"""Offline source, model, legal, and taxon validation tests using a synthetic local graph."""
 
 import hashlib
 import json
@@ -12,10 +12,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 
-from publish_graph_hf import prepare, split_name, TABLES
+from graph_provenance_hf import TABLES, split_name, stage_metadata, validate_run, validate_staged_metadata
 
 
-class PublishGraphTest(unittest.TestCase):
+class GraphProvenanceTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -99,23 +99,26 @@ class PublishGraphTest(unittest.TestCase):
     def write_manifest(self):
         (self.run_dir / "run_manifest.json").write_text(json.dumps(self.manifest))
 
-    def test_complete_graph(self):
+    def test_complete_graph_and_metadata_only_staging(self):
+        result = validate_run(self.run_dir, self.root)
+        self.assertEqual(result["stages"]["relations"], 25)
+        self.assertEqual(result["stages"]["attributes"], 3)
+        self.assertEqual(len(result["selected_taxa"]), 25)
         staging = self.root / "staging"
-        files = prepare(self.run_dir, staging, self.root)
-        self.assertEqual(len([f for f in files if f.endswith(".parquet")]), 31)
-        self.assertIn("relations/subclass-of.parquet", files)
-        self.assertIn("attributes/has-name.parquet", files)
-        self.assertIn("categories/categories.parquet", files)
-        self.assertIn("vertex-ids.tsv", files)
-        card_text = (staging / "README.md").read_text()
-        card = yaml.safe_load(card_text.split("---", 2)[1])
-        self.assertEqual([c["config_name"] for c in card["configs"]], list(TABLES))
-        self.assertEqual(card["license_name"], "polyform-noncommercial-1.0.0")
-        self.assertIn("complete final graph is licensed", card_text)
-        relation_config = next(c for c in card["configs"] if c["config_name"] == "relations")
-        self.assertIn({"split": "subclass_of", "path": "relations/subclass-of.parquet"}, relation_config["data_files"])
-        with self.assertRaisesRegex(ValueError, "fresh directory"):
-            prepare(self.run_dir, staging, self.root)
+        staging.mkdir()
+        files = stage_metadata(self.run_dir, self.root, staging)
+        self.assertEqual(len(files), 13)
+        self.assertIn("run_manifest.json", files)
+        self.assertIn("LICENSE.md", files)
+        self.assertFalse(any(path.endswith((".parquet", ".tsv")) for path in files))
+        self.assertEqual(
+            (staging / "run_manifest.json").read_bytes(),
+            (self.run_dir / "run_manifest.json").read_bytes(),
+        )
+        validate_staged_metadata(self.run_dir, self.root, staging)
+        (staging / "sources.yaml").write_text("tampered", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "staged metadata differs"):
+            validate_staged_metadata(self.run_dir, self.root, staging)
 
     def test_taxa_dictionary_must_match_tablassert_order(self):
         path = self.run_dir / "taxa/taxa.parquet"
@@ -123,13 +126,13 @@ class PublishGraphTest(unittest.TestCase):
         rows[0]["VERTEX_ID"] = rows[1]["VERTEX_ID"]
         self.write_rows("taxa", "taxa.parquet", rows)
         with self.assertRaisesRegex(ValueError, "taxon dictionary differs"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_run_taxa_selection_must_match_config(self):
         self.manifest["extra"]["taxa_selection"] = "NCBITaxon:9606"
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "run taxon selection differs"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_split_names(self):
         self.assertEqual(split_name("relations/subclass-of.parquet"), "subclass_of")
@@ -141,30 +144,30 @@ class PublishGraphTest(unittest.TestCase):
         self.manifest["stages"][0]["rows"] += 1
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "row count mismatch"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
         self.assertFalse((self.root / "staging").exists())
 
     def test_inventory_mismatch(self):
         (self.run_dir / "relations/has-category.parquet").unlink()
         with self.assertRaisesRegex(ValueError, "inventory mismatch"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_unreviewed_source(self):
         self.manifest["extra"]["rogue.sha256"] = "b" * 64
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "inventory"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_model_version_must_match_run(self):
         self.manifest["extra"]["model_version"] = "4.4.4"
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "model version"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_license_must_be_unmodified(self):
         (self.run_dir / "LICENSE.md").write_text("changed")
         with self.assertRaisesRegex(ValueError, "unmodified"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
     def test_physical_nullability_must_match_declaration(self):
         path = self.run_dir / "relations/has-category.parquet"
@@ -172,7 +175,7 @@ class PublishGraphTest(unittest.TestCase):
         nullable = pa.schema([pa.field(f.name, f.type, nullable=True) for f in table.schema])
         pq.write_table(pa.table({name: table.column(name) for name in table.column_names}, schema=nullable), path)
         with self.assertRaisesRegex(ValueError, "schema mismatch"):
-            prepare(self.run_dir, self.root / "staging", self.root)
+            validate_run(self.run_dir, self.root)
 
 
 if __name__ == "__main__":

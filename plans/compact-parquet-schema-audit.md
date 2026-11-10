@@ -738,3 +738,12 @@ Store the full canonical 36-character UUID string for TigerGraph interoperabilit
 - Verification: 34/34 combined publisher/converter tests and 24/24 independent-validator tests passed locally and remotely; focused code reviews approved; fresh remote `make check` passed. The independent full artifact audit approved manifest SHA-256 `213d5340024d3f69f9d9b17622447d4158e916fef6d77707d48043cf69c2ac69`.
 - Publication: HF `SkyeAv/amalgam` revision `0558531533c1928daab4983e368e914f7bd4b86d`, one parent-pinned additive commit with no deletes. All 47 schema-6 staged paths remain present alongside all 35 compact staged paths.
 - Post-publication verification: HF LFS SHA-256 matches all 33 compact and all 31 schema-6 parquet files, with every compact staged size matched. HF `datasets 5.2.0` exposes `Value('fixed_size_binary[16]')`; streamed vertex bytes and decoded UUID match staging, and all 19 materialized compact category rows match exactly.
+
+## Canonical compact-only migration (2026-11-10)
+
+- User superseded additive coexistence: noncompact HF artifacts and publisher code are removed, and `compact_` prefixes are forbidden. Schema-6 remains only a local conversion and provenance intermediate.
+- Canonical HF configs are exactly `relations`, `attributes`, `categories`, `predicates`, `taxa`, `vertices`, and `conflicts`. The 33 compact parquet files now occupy normal paths; `compact/` and both TSV audits are absent.
+- Removed `publish_graph_hf.py`, `publish_hf.py`, `publish-hf.sh`, and artifact-specific tests. Shared `graph_provenance_hf.py` retains source/model/legal/taxon and local parquet checks; canonical staging verifies all 13 metadata files byte-for-byte.
+- Fresh full-row staging passed with 48 files. The reviewed read-only plan required parent `0558531533c1928daab4983e368e914f7bd4b86d`, 48 additions, 36 deletions, and a 50-file final tree. Two code reviews approved; 31 offline tests and full remote `make check` passed.
+- Canonical HF revision `472e32d3399758f2e50e1cb9350524aa3a9b4f4a` completed in one atomic commit. Verification found exactly 50 files, all 33 parquet LFS SHA-256 values matched, every staged size matched, and no noncanonical artifacts remained.
+- HF `datasets 5.2.0` loaded normal `vertices`, `relations`, `categories`, and `conflicts` configs. The default config is `relations`; binary16 UUID decoding, streamed rows, and all 19 materialized categories match staging.
