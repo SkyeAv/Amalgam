@@ -222,3 +222,10 @@ stay GTDB singletons, because two GTDB species sharing one taxid must never merg
   missing categories/names and predicate-kind mismatches. Never collect full graph data on the driver.
 - `scripts/publish_graph_hf.py` validates model/source pins, parquet types and footer counts before one atomic HF
   commit. Publishing still requires explicit approval.
+- `scripts/compact_graph_hf.py` provides an additive lossless physical encoding. It retains the 31 schema-6 tables
+  as int32-reference tables and adds typed `vertices.parquet` and `conflicts.parquet`. Global int32 IDs follow
+  `(KIND, KEY)` order and are not identities; `vertices.VERTEX_ID` keeps unannotated binary16 UUID bytes. Full
+  row-equivalence validation and a smaller total payload are mandatory. TSV parsing preserves Spark 4.0.1 literal
+  unquoted backslashes and backslash-escaped quoted fields, including quoted LF. Vertex audit names must match
+  baseline `has-name`; dictionary display names are independent literals compared with their own baseline rows.
+  HF `compact_*` configs coexist with schema-6, and compact publication never deletes baseline files.

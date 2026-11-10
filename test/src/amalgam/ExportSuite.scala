@@ -196,6 +196,42 @@ object ExportSuite extends TestSuite {
       assert(lines.toSet == Set("name\tn", "a\t1", "b\t2", "c\t3"))
     }
 
+    test("Spark TSV writer preserves literal backslashes, quotes, tabs, and line breaks") {
+      import spark.implicits._
+      val dir = os.temp.dir(prefix = "amalgam-export-tsv-dialect")
+      val dest = dir / "values.tsv"
+      val values = Seq(
+        "Dmel\\CG18823",
+        "Entity \"zero\"\twith\\slash",
+        "tab\tback\\slash",
+        "quote\" back\\slash",
+        "backslash\\",
+        "line one\nline two"
+      )
+
+      Tsv.writeSingleFile(values.toDF("VALUE").coalesce(1), dest)
+
+      val raw = os.read(dest)
+      val expectedRaw =
+        "VALUE\n" +
+          "Dmel\\CG18823\n" +
+          "\"Entity \\\"zero\\\"\twith\\\\slash\"\n" +
+          "\"tab\tback\\\\slash\"\n" +
+          "\"quote\\\" back\\\\slash\"\n" +
+          "backslash\\\n" +
+          "\"line one\nline two\"\n"
+      assert(raw == expectedRaw)
+      val decoded = spark.read
+        .option("sep", "\t")
+        .option("header", "true")
+        .option("multiLine", "true")
+        .csv(dest.toString)
+        .as[String]
+        .collect()
+        .toSeq
+      assert(decoded == values)
+    }
+
     test("TSV export of an empty frame still writes the header") {
       import spark.implicits._
       val dir = os.temp.dir(prefix = "amalgam-export-tsv-empty")

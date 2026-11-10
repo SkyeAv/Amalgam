@@ -219,6 +219,45 @@ preserves required source acknowledgments.
 `scripts/publish_graph_hf.py` validates source/model pins, schemas, row counts and the exact ordered taxon
 dictionary before upload. It publishes the exact pinned model and source configurations alongside the tables.
 
+=== Additive compact int32 encoding
+
+`scripts/compact_graph_hf.py` converts a validated schema-6 run without changing the original files. The additive
+`compact/` representation has 33 parquet files: the original 31 tables plus typed vertex and conflict audits.
+`vertices/vertices.parquet` assigns one-based int32 IDs in ascending `(KIND, KEY)` order and stores `KIND`, `KEY`,
+`NAME`, and each full UUID as unannotated `fixed_size_binary[16]` in RFC 4122 big-endian order. Decode bytes with
+`uuid.UUID(bytes=value)`. These int32 IDs are dictionary keys, not stable identities.
+
+Compact `SUBJECT_ID`, `OBJECT_ID`, `VERTEX_ID`, and conflict `WINNER_ID` columns are int32 references to
+`vertices.ID`. Null references stay null; predicate, category, and taxon dictionary IDs stay int32. Literal values,
+L1/L2 keys, row order, and Tablassert taxon ranks are unchanged. All compact files use Zstandard level 9.
+
+The converter reads every baseline and compact row to prove equivalence before writing `manifest.json` with
+`lossless: true`. Size accounting includes the baseline's 31 parquet files plus `vertex-ids.tsv` and
+`conflicts.tsv`, compared with all 33 compact parquet files. Staging refuses a result that is not smaller.
+The corrected schema-6 baseline totals 7,962,705,449 bytes including both TSV audits; the published compact payload is
+4,235,688,222 bytes, a 3,727,017,227-byte (46.805916%) reduction. It is available from `SkyeAv/amalgam` revision
+`0558531533c1928daab4983e368e914f7bd4b86d` alongside every schema-6 file.
+Full conversion builds global in-memory indexes; run it on wenceslaus, not the 30GB laptop.
+The TSV reader preserves Spark 4.0.1's literal unquoted backslashes, backslash-escaped quoted fields, and quoted LF
+values. Vertex audit names are checked against baseline `has-name`; dictionary display names are compared with their
+own baseline rows and need not equal vertex audit names. A self-consistent TSV misparse is not accepted as proof of
+equivalence.
+
+[source,sh]
+----
+uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py convert \
+  --root . --baseline out/schema6 --compact out/compact
+uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py prepare \
+  --root . --baseline out/schema6 --compact out/compact \
+  --base-card out/schema6-staging/README.md --staging out/compact-staging
+----
+
+The dataset card retains every schema-6 config and adds `compact_relations`, `compact_attributes`,
+`compact_categories`, `compact_predicates`, `compact_taxa`, `compact_vertices`, and `compact_conflicts`.
+`publish --staging out/compact-staging` uses a parent-pinned additive HF commit with no delete operations.
+Publishing still requires explicit approval. After any later schema-6 card republish, regenerate the compact card
+so its configs remain declared.
+
 === Two-node Spark cluster without sudo
 
 The `wenceslaus-cluster` profile uses a 70-core worker on `wenceslaus`, a 32-core worker on `hypatia`, and three
