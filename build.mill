@@ -24,8 +24,10 @@ trait AmalgamModule extends ScalaModule with ScalafmtModule with ScalafixModule 
   def sparkDeps = Seq(mvn"org.apache.spark::spark-sql:4.0.1")
 
   def commonDeps = Seq(
+    mvn"com.fasterxml.uuid:java-uuid-generator:5.2.0",
     mvn"com.lihaoyi::mainargs:0.7.8",
     mvn"com.lihaoyi::os-lib:0.11.4",
+    mvn"org.apache.lucene:lucene-analysis-common:9.12.2",
     mvn"org.yaml:snakeyaml:2.4"
   )
 

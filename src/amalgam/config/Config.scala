@@ -139,6 +139,10 @@ object Config {
     )
   }
 
+  /** Ordered Tablassert experimental taxa. Graph dictionary IDs use this rank; legacy filters use the set above. */
+  def loadOrderedTaxonAllowlist(path: os.Path): Seq[String] =
+    stringList(yamlDoc(path), "taxon_allowlist")
+
   def loadPromotePrefixes(path: os.Path): Set[String] = {
     val doc = yamlDoc(path)
     doc

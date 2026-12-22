@@ -12,9 +12,9 @@ Face dataset (`SkyeAv/amalgam`), with one hard invariant:
 The public source repository is `https://github.com/SkyeAv/Amalgam`. The Scala package and Mill module are
 `amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
 
-The dataset ships **original strings** with junk filtered out. There is **no stemmer in
-this codebase**: normalization (Porter2, level-one/level-two keys) is owned downstream by
-Tablassert's fullmap. One NLP pipeline, one language — never two.
+The dataset ships **original strings** with junk filtered out. Legacy clique exports remain strip-only. The
+edge-first `graphRun` pipeline owns Tablassert-compatible Porter2 normalization, level-one/level-two keys and
+admission rules; normalization never changes identity or merges vertices.
 
 ## Layout
 
@@ -31,7 +31,7 @@ Tablassert's fullmap. One NLP pipeline, one language — never two.
   priority 0 = overrides), `GtdbSource` (GTDB metadata TSVs, BABEL PR #978 port), and
   `Registry` (lists sources, unions + consolidates by clique leader; lowest-priority
   non-null preferred name wins).
-- `src/amalgam/transform/` — `NameKey` (strip/clean only — no stemming),
+- `src/amalgam/transform/` — `NameKey` (strip/clean plus Tablassert-compatible Porter2 L1/L2 for graphRun),
   `TermGates` (junk admission gates from filters.yaml), `Filters` (category/prefix/taxon
   drops), `CliqueMerge` (preferred-name clique merging), `Uniqueness` (arbitration).
 - `src/amalgam/export/` — `Parquet` (single-file binary concat), `Tsv`
@@ -46,9 +46,9 @@ Tablassert's fullmap. One NLP pipeline, one language — never two.
 - `test/` — utest suites + fixture snapshot (`test/resources/snapshots/mini`), custom
   ontology (`test/resources/custom/mini.tsv`), manual entries (`manual.ndjson`).
 
-## The canonical output
+## Legacy local clique output
 
-HF subset `cliques` (default): `cliques/<class>.parquet`, one split per Biolink class
+Legacy `run` local subset `cliques`: `cliques/<class>.parquet`, one split per Biolink class
 (snake_case without `biolink:`, e.g. `small_molecule`). Schema exactly:
 
 ```
@@ -57,7 +57,7 @@ CURIE: string, PREFERRED_NAME: string, CLASS: string, SYNONYMS: array<string>, T
 
 One row per surviving clique leader. A clique whose names all lost arbitration (or failed
 the gates) still gets a row with empty SYNONYMS. Beside it: local `run_manifest.json`,
-generated `README.md` HF dataset card and `LICENSE.md` upstream data terms. `conflicts.tsv` + `merges.tsv` (full audit) are
+generated local `README.md` and `LICENSE.md` upstream data terms. `conflicts.tsv` + `merges.tsv` (full audit) are
 opt-in via `--audit` — at BABEL scale they are hundreds of GB and unwritable in practice.
 
 ## Invariants and rules (do not break)
@@ -83,9 +83,9 @@ opt-in via `--audit` — at BABEL scale they are hundreds of GB and unwritable i
   `__NO_TAXON__` into its (major or long-tail) taxon scope for merge/arbitration.
   `--no-taxon-inference` disables it.
 - **TAXA column** ships each row's valid NCBITaxon CURIEs, sorted; empty = taxonless.
-- **No stemming.** Merge and arbitration keys are strip-only (trim, lowercase, drop
-  non-word chars, collapse whitespace). Inflections ("glucose"/"glucoses") stay distinct.
-  Output SYNONYMS always keep ORIGINAL strings.
+- **Legacy clique stemming boundary.** Legacy merge and arbitration keys are strip-only (trim, lowercase, drop
+  non-word chars, collapse whitespace). Inflections ("glucose"/"glucoses") stay distinct there. GraphRun uses the
+  pinned Porter2 rules in `config/text.yaml`. Output names and synonyms always keep ORIGINAL strings.
 - **Junk gates are filters, not NLP** (`TermGates` on the quote-stripped lowercase
   cleaned form): banned substrings (`language`, `uncharacterized`, `hypothetical`),
   exact-match dead terms, numeric junk incl. decimals (`0.5`, `1.05` — these acquire
@@ -187,7 +187,7 @@ stay GTDB singletons, because two GTDB species sharing one taxid must never merg
   multiple alleles. SequenceVariant cliques never merge by preferred name.
 - `scripts/fetch-obo.sh <dir>` downloads `config/obo_sources.yaml`; `--obo <dir>` adds active own-prefix terms, EXACT
   synonyms and alt_ids. Config categories/licenses checked against Biolink 4.4.6 and OBO Foundry; gaps documented there.
-- HF has exactly two subsets: `cliques` and `crossrefs`. Typed associations are written one file/split per source
+- Legacy `run` writes local `cliques` and `crossrefs` subsets, never HF artifacts. Typed associations are written one file/split per source
   as `crossrefs/<source>.parquet` (`clinvar`, `obo_mp`, etc.), uppercase columns `SUBJECT,PREDICATE,OBJECT`.
   Source lives in the split name, not the parquet. With no edges, a schema-bearing zero-row `empty` split keeps
   the subset declared (`datasets` requires streaming mode to load the zero-row split). Not equivalence;
@@ -199,3 +199,37 @@ stay GTDB singletons, because two GTDB species sharing one taxid must never merg
 - Core ingest cache excludes additive ClinVar/OBO; a prefix clash fails loudly. Additional sources are fresh each run.
 - CliqueMerge vetoes any preferred-name group with disjoint identifiers under a shared namespace. Distinct PubChem CIDs
   or species-specific NCBIGene ids must not merge because of labels alone.
+
+## Manifest-only compact graph
+
+- `graphDownload` installs only SHA-256-pinned reviewed sources. `graphRun` never reads mixed BABEL exports.
+- `config/model.yaml` pins Biolink 4.4.6 and its exact SHA-256; tests validate the production predicate map against it.
+- `config/graph.yaml` schema version 6 declares `relations`, `attributes`, `categories`, `predicates` and `taxa`;
+  `ontology.yaml`, `transforms.yaml` and `text.yaml` pin the vocabulary, 59-to-25 predicate map and text policy.
+- Every vertex has a deterministic full UUIDv5 under the committed AMALGAM namespace. Integer dictionary IDs are not
+  vertex identities. There is no nodes or source/licensing parquet.
+- In the local schema-6 intermediate, `relations` stores full subject UUIDs and predicate IDs. Ordinary objects use full UUIDs. `has-category`, `in-taxon`
+  and `never-in-taxon` use null OBJECT_ID plus CATEGORY_ID or TAXON_ID; loaders resolve those dictionary VERTEX_IDs.
+- Only the first 25 taxa in the Tablassert-derived `config/taxa.yaml` allowlist are retained, in that exact order.
+  Genes outside that set, nonselected taxon vertices and their incident edges are removed. Taxon IDs 1-25 are
+  rank-local; UUIDs are stable.
+- Attributes store original values plus Tablassert-compatible L1/L2. Category and predicate definitions also become
+  attributes. Two-pass scoped arbitration never merges vertices.
+- The local intermediate writes exactly 31 parquet files with kebab-case predicate filenames and singleton dictionaries.
+  `vertex-ids.tsv` and `conflicts.tsv` are local audit files and are never published. The complete final graph uses unmodified PolyForm
+  Noncommercial 1.0.0 in LICENSE.md; required source notices are separate in NOTICES.md.
+- Graph validation rejects UUID collisions, dangling endpoints or dictionary keys, invalid object-column nullability,
+  missing categories/names and predicate-kind mismatches. Never collect full graph data on the driver.
+- `scripts/graph_provenance_hf.py` validates model/source pins, local parquet types and footer counts, legal files
+  and exact taxon order before publication. It stages metadata only, never baseline graph artifacts.
+- `scripts/compact_graph_hf.py` owns the sole HF encoding and publisher. It converts the 31 local tables to int32
+  references and adds typed `vertices.parquet` and `conflicts.parquet`, for 33 canonical parquet files at normal
+  paths. Global int32 IDs follow `(KIND, KEY)` order and are not identities; vertex `VERTEX_ID` is unannotated
+  binary16 UUID bytes. Full row-equivalence validation and a smaller total payload are mandatory. TSV parsing
+  preserves Spark 4.0.1 literal unquoted backslashes and backslash-escaped quoted fields, including quoted LF.
+  Vertex audit names must match baseline `has-name`; dictionary display names are independent baseline literals.
+- HF configs are exactly `relations`, `attributes`, `categories`, `predicates`, `taxa`, `vertices`, `conflicts`;
+  `compact_` prefixes and `compact/` paths are forbidden. Publication requires explicit approval and the expected
+  parent revision. One atomic commit replaces old parquet paths and deletes `compact/*` and noncanonical
+  parquet/TSV artifacts while preserving legal/source metadata. Post-upload checks reject any remaining
+  noncanonical data. The old clique/crossref and schema-6 HF publishers are removed.

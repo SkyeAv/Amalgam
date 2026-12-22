@@ -1,0 +1,224 @@
+# Normalize source relations explicitly. Unmapped relations fail instead of becoming equivalence.
+# Policy, applied to every relation found in the pinned 2026-10-29 sources (config/sources.yaml):
+#   1. Use the Biolink 4.4.6 predicate when Biolink lists the source term as an exact mapping.
+#   2. Otherwise emit the source's own standardized relation CURIE (RO, BFO, GOREL), taken from the
+#      ontology's Typedef xref. Narrow RO terms are NOT widened to a Biolink parent: that would lose
+#      meaning, and Biolink only lists them as narrow mappings.
+#   3. Ontology-local relations without any xref keep an ontology-namespaced CURIE
+#      (MONDO:disease_triggers), matching Biolink's own MONDO:disease_has_location convention.
+# External predicates are standardized terms, never invented Biolink predicates. RELATION keeps the
+# original source string for audit. Relation names are global across sources; each name below was
+# checked against every source that uses it (see the per-entry comments).
+schema_version: 1
+external_predicates:
+  - oboInOwl:hasDbXref
+  - IAO:0100001
+  - RO:0002160
+  - RO:0002161
+  - RO:0002087
+  - RO:0002090
+  - RO:0004029
+  - RO:0004003
+  - RO:0004001
+  - RO:0004004
+  - RO:0014001
+  - RO:0000053
+  - RO:0004030
+  - RO:0004021
+  - RO:0004027
+  - RO:0004022
+  - RO:0004024
+  - RO:0002451
+  - RO:0004020
+  - RO:0009501
+  - RO:0004028
+  - RO:0000052
+  - BFO:0000054
+  - RO:0004025
+  - RO:0002573
+  - GOREL:0000032
+  - GOREL:0000001
+  - GOREL:0000501
+  - FBdv:00018001
+  - MAXO:0000521
+  - MAXO:0000864
+  - MAXO:0001015
+  - MAXO:0001027
+  - MONDO:0100332
+  - MONDO:0100333
+  - MONDO:disease_has_major_feature
+  - MONDO:disease_shares_features_of
+  - MONDO:disease_triggers
+  - MONDO:has_onset_before
+  - MONDO:has_onset_during_or_after
+  - MONDO:part_of_progression_of_disease
+  - MONDO:disease_has_basis_in_accumulation_of
+  - MONDO:disease_has_basis_in_development_of
+  - MONDO:predisposes_towards
+  - MOD:contains
+  - MOD:has_functional_parent
+
+# Annotation-only Typedefs (is_metadata_tag) or pointer properties. They are not graph assertions.
+# excluded_subClassOf is MONDO's NEGATIVE subclass assertion; it must never become subclass_of.
+ignored_relations:
+  - curated_content_resource
+  - should_conform_to
+  - seeAlso
+  - excluded_subClassOf
+
+# MONDO cites genes as identifiers.org IRIs. Only these declared namespaces are rewritten to CURIEs;
+# any other IRI relationship target fails the build. A declared IRI with a malformed local id
+# (upstream `ncbigene/None`) is omitted and reported with a count and examples on stderr.
+# Non-identifier xref web links are dropped.
+iri_prefixes:
+  - iri: http://identifiers.org/hgnc/
+    prefix: HGNC
+    local_pattern: '[1-9][0-9]*'
+  - iri: http://identifiers.org/ncbigene/
+    prefix: NCBIGene
+    local_pattern: '[1-9][0-9]*'
+
+mappings:
+  # Native source relations.
+  - relation: gene_association
+    predicate: biolink:related_to
+  - relation: dbsnp_reference
+    predicate: oboInOwl:hasDbXref
+  - relation: NCBI_Gene_dbXrefs
+    predicate: oboInOwl:hasDbXref
+  - relation: gene2ensembl
+    predicate: oboInOwl:hasDbXref
+  - relation: NCBI_Taxonomy_parent
+    predicate: biolink:subclass_of
+  # OBO tags.
+  - relation: is_a
+    predicate: biolink:subclass_of
+  - relation: xref
+    predicate: oboInOwl:hasDbXref
+  - relation: replaced_by
+    predicate: IAO:0100001
+  # Biolink exact mappings (rule 1).
+  - relation: part_of # BFO:0000050 in FAO/FYPO/HsapDv/MmusDv/TO/WBls/ZFS; MOD Typedef has no xref
+    predicate: biolink:part_of
+  - relation: BFO:0000050
+    predicate: biolink:part_of
+  - relation: has_part # BFO:0000051
+    predicate: biolink:has_part
+  - relation: BFO:0000051
+    predicate: biolink:has_part
+  - relation: in_taxon # RO:0002162
+    predicate: biolink:in_taxon
+  - relation: develops_from # RO:0002202
+    predicate: biolink:develops_from
+  - relation: derives_from # MOD only; Biolink exact RO:0001000 / DOID-PROPERTY:derives_from
+    predicate: biolink:derives_from
+  - relation: preceded_by # BFO:0000062
+    predicate: biolink:preceded_by
+  - relation: BFO:0000062
+    predicate: biolink:preceded_by
+  - relation: has_output # FYPO; Biolink exact RO:0002234
+    predicate: biolink:has_output
+  - relation: output_of # RO:0002353
+    predicate: biolink:is_output_of
+  - relation: RO:0002233 # has input
+    predicate: biolink:has_input
+  - relation: disease_has_location # RO:0004026, Biolink exact
+    predicate: biolink:disease_has_location
+  - relation: disease_responds_to # MONDO; Biolink treated_by lists MONDO:disease_responds_to exact
+    predicate: biolink:treated_by
+  # Standardized relation CURIEs from Typedef xrefs (rule 2).
+  - relation: only_in_taxon
+    predicate: RO:0002160
+  - relation: never_in_taxon
+    predicate: RO:0002161
+  - relation: immediately_preceded_by
+    predicate: RO:0002087
+  - relation: starts_at_end_of # WBls Typedef xref RO:0002087
+    predicate: RO:0002087
+  - relation: RO:0002087
+    predicate: RO:0002087
+  - relation: RO:0002090
+    predicate: RO:0002090
+  - relation: disease_has_feature
+    predicate: RO:0004029
+  - relation: has_material_basis_in_germline_mutation_in
+    predicate: RO:0004003
+  - relation: RO:0004001
+    predicate: RO:0004001
+  - relation: RO:0004004
+    predicate: RO:0004004
+  - relation: disease_has_infectious_agent
+    predicate: RO:0014001
+  - relation: has_characteristic
+    predicate: RO:0000053
+  - relation: disease_arises_from_structure
+    predicate: RO:0004030
+  - relation: disease_has_basis_in_disruption_of
+    predicate: RO:0004021
+  - relation: disease_has_inflammation_site
+    predicate: RO:0004027
+  - relation: disease_arises_from_feature
+    predicate: RO:0004022
+  - relation: disease_disrupts
+    predicate: RO:0004024
+  - relation: transmitted_by
+    predicate: RO:0002451
+  - relation: disease_has_basis_in_dysfunction_of
+    predicate: RO:0004020
+  - relation: realized_in_response_to
+    predicate: RO:0009501
+  - relation: realized_in_response_to_stimulus
+    predicate: RO:0004028
+  - relation: inheres_in
+    predicate: RO:0000052
+  - relation: realized_in
+    predicate: BFO:0000054
+  - relation: disease_causes_dysfunction_of
+    predicate: RO:0004025
+  - relation: RO:0002573 # has modifier
+    predicate: RO:0002573
+  - relation: qualifier # Typedef xref RO:0002573
+    predicate: RO:0002573
+  - relation: exists_during
+    predicate: GOREL:0000032
+  - relation: happens_during
+    predicate: GOREL:0000001
+  - relation: occurs_at
+    predicate: GOREL:0000501
+  # Ontology-native relation ids and xref-less local relations (rule 3).
+  - relation: FBdv:00018001 # substage of
+    predicate: FBdv:00018001
+  - relation: MAXO:0000521 # avoided behavior
+    predicate: MAXO:0000521
+  - relation: MAXO:0000864 # therapeutic uses
+    predicate: MAXO:0000864
+  - relation: MAXO:0001015 # avoided medical action
+    predicate: MAXO:0001015
+  - relation: MAXO:0001027 # avoided food
+    predicate: MAXO:0001027
+  - relation: MONDO:0100332 # disease has primary infectious agent
+    predicate: MONDO:0100332
+  - relation: MONDO:0100333 # disease caused by reactivation of latent infectious agent
+    predicate: MONDO:0100333
+  - relation: disease_has_major_feature
+    predicate: MONDO:disease_has_major_feature
+  - relation: disease_shares_features_of
+    predicate: MONDO:disease_shares_features_of
+  - relation: disease_triggers
+    predicate: MONDO:disease_triggers
+  - relation: has_onset_before
+    predicate: MONDO:has_onset_before
+  - relation: has_onset_during_or_after
+    predicate: MONDO:has_onset_during_or_after
+  - relation: part_of_progression_of_disease
+    predicate: MONDO:part_of_progression_of_disease
+  - relation: disease_has_basis_in_accumulation_of
+    predicate: MONDO:disease_has_basis_in_accumulation_of
+  - relation: disease_has_basis_in_development_of
+    predicate: MONDO:disease_has_basis_in_development_of
+  - relation: predisposes_towards
+    predicate: MONDO:predisposes_towards
+  - relation: contains # MOD only
+    predicate: MOD:contains
+  - relation: has_functional_parent # MOD only
+    predicate: MOD:has_functional_parent

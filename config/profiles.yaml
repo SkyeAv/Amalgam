@@ -14,23 +14,23 @@
 profiles:
   local:
     # Dev laptop: 16 CPUs / 20GB RAM worker. Leave 2 cores for OS + driver.
-    spark.cores.max: "14"
-    spark.executor.memory: "10g"
-    spark.driver.memory: "4g"
-    spark.sql.shuffle.partitions: "56"  # 4x cores
-    spark.sql.adaptive.enabled: "true"
+    spark.cores.max: '14'
+    spark.executor.memory: '10g'
+    spark.driver.memory: '4g'
+    spark.sql.shuffle.partitions: '56' # 4x cores
+    spark.sql.adaptive.enabled: 'true'
 
   wenceslaus:
     # Build box: 80 cores / 187GB RAM, single JVM (local mode). Full BABEL
     # runs OOM a 30GB laptop (120GB+ RSS), so they run here.
-    master: "local[64]"
-    spark.driver.memory: "140g"
-    spark.sql.shuffle.partitions: "512"  # ~8x cores; AQE coalesces
-    spark.sql.adaptive.enabled: "true"
-    spark.sql.adaptive.coalescePartitions.enabled: "true"
-    spark.sql.files.maxPartitionBytes: "256m"
-    spark.local.dir: "/home/sgoetz/spark-local-amalgam" # /home has 324G free; /local_raid1 runs at 98%
-    spark.memory.fraction: "0.7"
+    master: 'local[64]'
+    spark.driver.memory: '140g'
+    spark.sql.shuffle.partitions: '512' # ~8x cores; AQE coalesces
+    spark.sql.adaptive.enabled: 'true'
+    spark.sql.adaptive.coalescePartitions.enabled: 'true'
+    spark.sql.files.maxPartitionBytes: '256m'
+    spark.local.dir: '/local_raid1/sgoetz/spark-local-amalgam' # 319G free; root /home has only 29G free
+    spark.memory.fraction: '0.7'
 
   # Example remote standalone cluster (not used by default):
   # cluster:
@@ -41,21 +41,27 @@ profiles:
   #   spark.sql.shuffle.partitions: "1024"
 
   wenceslaus-cluster:
-    # Two-node standalone cluster (no sudo, fat jars only): master + 64-core
-    # worker on wenceslaus, 36-core worker on hypatia. Per-node Spark scratch
-    # via SPARK_LOCAL_DIRS at worker launch (conf spark.local.dir would be
-    # cluster-wide). Data parity path: /users/sgoetz/amalgam/cache/2026jul22
-    # exists on BOTH hosts (local disk on wenceslaus, NFS on hypatia) — rsync it
-    # after every cache rebuild.
-    master: "spark://wenceslaus:7077"
-    spark.driver.memory: "140g"
-    spark.driver.host: "wenceslaus"
-    spark.driver.bindAddress: "0.0.0.0"
-    spark.jars: "/users/sgoetz/amalgam/out.jar"
-    spark.executor.memory: "70g"
-    spark.executor.cores: "32"
-    spark.cores.max: "96"
-    spark.sql.shuffle.partitions: "512"
-    spark.sql.adaptive.enabled: "true"
-    spark.sql.adaptive.coalescePartitions.enabled: "true"
-    spark.memory.fraction: "0.7"
+    # Two-node standalone cluster: master + 70-core worker on wenceslaus,
+    # 32-core worker on hypatia. Per-node Spark scratch comes from
+    # SPARK_LOCAL_DIRS at worker launch. Raw inputs must exist at the same
+    # absolute path on both hosts. Parquet output must be on their shared
+    # filesystem because the driver concatenates worker-written parts. Arbitrary
+    # inter-host ports are blocked, so loopback driver, master, and block-manager
+    # endpoints use the SSH tunnels and host aliases documented in readme.adoc.
+    master: 'spark://wenceslaus.systemsbiology.net:7077'
+    spark.driver.memory: '32g'
+    spark.driver.host: '127.0.0.1'
+    spark.driver.bindAddress: '127.0.0.1'
+    spark.driver.port: '17077'
+    spark.driver.blockManager.port: '17078'
+    spark.blockManager.port: '17080'
+    spark.jars: '/users/sgoetz/amalgam/out.jar'
+    spark.executor.memory: '40g'
+    spark.executor.cores: '32'
+    spark.executor.instances: '3'
+    spark.executorEnv.JAVA_TOOL_OPTIONS: '-Duser.name=sgoetz'
+    spark.cores.max: '96'
+    spark.sql.shuffle.partitions: '512'
+    spark.sql.adaptive.enabled: 'true'
+    spark.sql.adaptive.coalescePartitions.enabled: 'true'
+    spark.memory.fraction: '0.7'

@@ -1,0 +1,209 @@
+schema_version: 3
+model_version: 4.4.6
+classes:
+  - { id: 1, name: Category, parent: Entity, definition: 'A class in the Amalgam metaontology.' }
+  - { id: 2, name: Predicate, parent: Entity, definition: 'A relationship type in the Amalgam metaontology.' }
+  - { id: 3, name: Entity, parent: null, definition: 'Root class for entities and informational relationships.' }
+  - {
+      id: 4,
+      name: NamedThing,
+      parent: Entity,
+      definition: 'A databased entity or concept and the fallback entity category.'
+    }
+  - {
+      id: 5,
+      name: BiologicalEntity,
+      parent: NamedThing,
+      definition: 'A biological substance or product of a biological process.'
+    }
+  - {
+      id: 6,
+      name: OrganismalEntity,
+      parent: BiologicalEntity,
+      definition: 'An organism, population, clade, or part of an organism.'
+    }
+  - {
+      id: 7,
+      name: AnatomicalEntity,
+      parent: OrganismalEntity,
+      definition: 'A biological structure at or above protein-complex granularity.'
+    }
+  - {
+      id: 8,
+      name: GrossAnatomicalStructure,
+      parent: AnatomicalEntity,
+      definition: 'An anatomical structure composed of more than one cell.'
+    }
+  - {
+      id: 9,
+      name: DiseaseOrPhenotypicFeature,
+      parent: BiologicalEntity,
+      definition: 'A disease or an individual phenotypic feature.'
+    }
+  - {
+      id: 10,
+      name: Disease,
+      parent: DiseaseOrPhenotypicFeature,
+      definition: 'A disposition to undergo pathological processes in an organism.'
+    }
+  - {
+      id: 11,
+      name: PhenotypicFeature,
+      parent: DiseaseOrPhenotypicFeature,
+      definition: 'An observable characteristic of an organism or its parts.'
+    }
+  - {
+      id: 12,
+      name: Gene,
+      parent: BiologicalEntity,
+      definition: 'A genomic region capable of encoding a functional transcript.'
+    }
+  - {
+      id: 13,
+      name: SequenceVariant,
+      parent: BiologicalEntity,
+      definition: 'A sequence or genome exhibiting one or more sequence alterations.'
+    }
+  - {
+      id: 14,
+      name: PosttranslationalModification,
+      parent: BiologicalEntity,
+      definition: 'A chemical modification of a polypeptide after translation.'
+    }
+  - { id: 15, name: LifeStage, parent: OrganismalEntity, definition: 'A stage of organismal development or growth.' }
+  - { id: 16, name: OrganismTaxon, parent: NamedThing, definition: 'A classification of a set of organisms.' }
+  - { id: 17, name: OntologyClass, parent: null, definition: 'A concept or class in an ontology or vocabulary.' }
+  - { id: 18, name: TaxonomicRank, parent: OntologyClass, definition: 'A rank within a taxonomic classification.' }
+  - {
+      id: 19,
+      name: Procedure,
+      parent: NamedThing,
+      definition: 'A series of actions conducted in a certain order or manner.'
+    }
+predicate_defaults:
+  parent: related-to
+predicates:
+  - {
+      id: 100,
+      name: related-to,
+      kind: relation,
+      parent: null,
+      definition: 'Generic association between two named things.'
+    }
+  - { id: 101, name: subclass-of, kind: relation, definition: 'A class or predicate specializes another.' }
+  - { id: 102, name: has-category, kind: relation, definition: 'A vertex belongs to the indicated category.' }
+  - {
+      id: 103,
+      name: in-taxon,
+      kind: relation,
+      definition: 'An entity is classified in one of the retained top 25 taxa.'
+    }
+  - {
+      id: 104,
+      name: never-in-taxon,
+      kind: relation,
+      definition: 'An entity never occurs in the indicated retained taxon.'
+    }
+  - {
+      id: 105,
+      name: database-cross-reference,
+      kind: relation,
+      definition: 'Database cross-reference association, not equivalence.'
+    }
+  - { id: 106, name: replaced-by, kind: relation, definition: 'A term or record is replaced by another.' }
+  - {
+      id: 107,
+      name: part-of,
+      kind: relation,
+      definition: 'An entity, stage, component, or disease process is part of another.'
+    }
+  - {
+      id: 108,
+      name: derives-from,
+      kind: relation,
+      definition: 'An entity materially derives or develops from another.'
+    }
+  - {
+      id: 109,
+      name: precedes,
+      kind: relation,
+      definition: 'A process precedes another, with immediacy details intentionally condensed.'
+    }
+  - {
+      id: 110,
+      name: occurs-in,
+      kind: relation,
+      definition: 'An entity or process occurs, exists, or is realized in another context.'
+    }
+  - {
+      id: 111,
+      name: has-characteristic,
+      kind: relation,
+      definition: 'An entity has a characteristic, modifier, or qualifier.'
+    }
+  - { id: 112, name: has-input, kind: relation, definition: 'A process has a continuant as input.' }
+  - { id: 113, name: has-output, kind: relation, definition: 'A process has a continuant as output.' }
+  - {
+      id: 114,
+      name: responds-to,
+      kind: relation,
+      definition: 'A realizable entity responds to an entity or environmental stimulus.'
+    }
+  - {
+      id: 115,
+      name: disease-location,
+      kind: relation,
+      definition: 'A disease has features or inflammation at an anatomical location.'
+    }
+  - { id: 116, name: disease-feature, kind: relation, definition: 'A disease has or shares the indicated feature.' }
+  - {
+      id: 117,
+      name: disease-cause,
+      kind: relation,
+      definition: 'A disease has a condensed causal, mutational, developmental, or structural basis.'
+    }
+  - {
+      id: 118,
+      name: disease-effect,
+      kind: relation,
+      definition: 'A disease triggers, disrupts, or causes dysfunction in another entity or process.'
+    }
+  - {
+      id: 119,
+      name: treated-by,
+      kind: relation,
+      definition: 'A disease or condition is treated by an intervention or substance.'
+    }
+  - { id: 120, name: avoided, kind: relation, definition: 'A behavior, medical action, or food is avoided.' }
+  - { id: 121, name: transmitted-by, kind: relation, definition: 'A disease is transmitted by an organism.' }
+  - {
+      id: 122,
+      name: has-infectious-agent,
+      kind: relation,
+      definition: 'A disease has a primary or reactivated infectious agent.'
+    }
+  - {
+      id: 123,
+      name: onset,
+      kind: relation,
+      definition: 'Disease onset has a condensed temporal relationship to a stage or process.'
+    }
+  - {
+      id: 124,
+      name: predisposes-toward,
+      kind: relation,
+      definition: 'An entity predisposes toward a disease or condition.'
+    }
+  - { id: 125, name: has-name, kind: attribute, definition: 'A vertex has the indicated preferred display name.' }
+  - {
+      id: 126,
+      name: has-synonym,
+      kind: attribute,
+      definition: 'A vertex has the indicated synonym or alternative identifier string.'
+    }
+  - {
+      id: 127,
+      name: has-definition,
+      kind: attribute,
+      definition: 'A category or predicate vertex has its exact YAML definition.'
+    }

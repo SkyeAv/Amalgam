@@ -1,0 +1,11 @@
+{
+  "name": "amalgam-config-tools",
+  "private": true,
+  "scripts": {
+    "format:yaml": "prettier --write .prettierrc.yaml .yamllint.yaml \"config/**/*.{yaml,yml}\" \"test/resources/config/**/*.{yaml,yml}\" \"plans/**/*.md\"",
+    "check:yaml": "prettier --check .prettierrc.yaml .yamllint.yaml \"config/**/*.{yaml,yml}\" \"test/resources/config/**/*.{yaml,yml}\" \"plans/**/*.md\""
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}

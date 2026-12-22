@@ -1,0 +1,293 @@
+# Reviewed raw inputs for `graphRun`. Every entry is active and pinned by SHA-256;
+# `graphDownload` stages, verifies and installs them, then writes download-receipts.tsv.
+# Mixed BABEL outputs are forbidden: their per-name provenance cannot establish compliance.
+# NCBI's policy places no NCBI restrictions on molecular-data reuse but notes possible
+# submitter rights. Preserve the attribution; this is not blanket public-domain certification.
+# OBO licenses and PURLs checked 2026-10-29 against the OBO Foundry registry snapshot
+# (../BABEL/data/obo-registry-2026-10-29.yml) and Biolink 4.4.6 class id_prefixes.
+# Pins are the 2026-10-29 releases; a new upstream release changes the hash and must be
+# re-reviewed rather than silently accepted.
+schema_version: 1
+sources:
+  # Gene nodes, symbols, aliases and dbXrefs; paired with gene2ensembl.
+  - id: ncbi_gene_info
+    parser: ncbi_gene_info
+    prefix: ''
+    url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_info.gz
+    path: raw/ncbi_gene/gene_info.gz
+    category: biolink:Gene
+    taxa: []
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI Gene, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: 28853c8e5937cd85d39c0b2a9d401266e90cda1cca02b2948b806307c3f01fd7
+  # NCBI Gene to Ensembl gene cross-references, same release window as gene_info.
+  - id: ncbi_gene_ensembl
+    parser: ncbi_gene_ensembl
+    prefix: ''
+    url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz
+    path: raw/ncbi_gene/gene2ensembl.gz
+    category: biolink:Gene
+    taxa: []
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI Gene, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: da26258b91e9b125f47e3a375c01d878724d8e88c5adde90c8f446bcee4badb9
+  # Replaces GTDB (CC-BY-SA); names.dmp and nodes.dmp only.
+  - id: ncbi_taxonomy
+    parser: ncbi_taxonomy
+    prefix: ''
+    url: https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz
+    path: raw/ncbi_taxonomy/taxdump.tar.gz
+    category: biolink:OrganismTaxon
+    taxa: []
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI Taxonomy, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: 7d53b25438f4c6a775df67933d25d92e952a2aecc052c67568e284e3d4a4e78d
+  # Human variants and ClinVar-cited dbSNP loci; associations stay typed edges.
+  - id: clinvar
+    parser: clinvar
+    prefix: ''
+    url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/variant_summary.txt.gz
+    path: raw/clinvar/variant_summary.txt.gz
+    category: biolink:SequenceVariant
+    taxa: [NCBITaxon:9606]
+    license: NCBI-No-Restrictions
+    license_url: https://www.ncbi.nlm.nih.gov/home/about/policies/
+    attribution: NCBI ClinVar and dbSNP, National Library of Medicine (NIH)
+    reviewed_on: '2026-10-29'
+    sha256: 657b47d0a00ba3ad4b3ddf03e160835c8a4a3c7a2e130c92c904b70021a35703
+  # Mouse phenotypes; PURL redirects to MPheno_OBO.ontology.
+  - id: obo_mp
+    parser: obo
+    prefix: 'MP'
+    url: https://purl.obolibrary.org/obo/mp.obo
+    path: raw/obo/mp.obo
+    category: biolink:PhenotypicFeature
+    taxa: [NCBITaxon:10090]
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Mammalian Phenotype Ontology (MGI, The Jackson Laboratory)
+    reviewed_on: '2026-10-29'
+    sha256: 93bacc7a9731aec917377cf8d8f95e22b12e61d7665d180ce2d2a17d195728d3
+  # Zebrafish phenotypes.
+  - id: obo_zp
+    parser: obo
+    prefix: 'ZP'
+    url: https://purl.obolibrary.org/obo/zp.obo
+    path: raw/obo/zp.obo
+    category: biolink:PhenotypicFeature
+    taxa: [NCBITaxon:7955]
+    license: CC-BY-3.0
+    license_url: https://creativecommons.org/licenses/by/3.0/
+    attribution: Zebrafish Phenotype Ontology (ZFIN and Monarch Initiative)
+    reviewed_on: '2026-10-29'
+    sha256: 890ac6d03d64cce6cf1c859fd769792b42a312ee8a6e96f2af3e56a337625732
+  # Fission yeast phenotypes.
+  - id: obo_fypo
+    parser: obo
+    prefix: 'FYPO'
+    url: https://purl.obolibrary.org/obo/fypo.obo
+    path: raw/obo/fypo.obo
+    category: biolink:PhenotypicFeature
+    taxa: [NCBITaxon:4896]
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Fission Yeast Phenotype Ontology (PomBase)
+    reviewed_on: '2026-10-29'
+    sha256: b394928e5ed226a95531f07d95cb525262f75a4e8e2420bcb5c459b24642d731
+  # C. elegans phenotypes.
+  - id: obo_wbphenotype
+    parser: obo
+    prefix: 'WBPhenotype'
+    url: https://purl.obolibrary.org/obo/wbphenotype.obo
+    path: raw/obo/wbphenotype.obo
+    category: biolink:PhenotypicFeature
+    taxa: [NCBITaxon:6239]
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: C. elegans Phenotype Ontology (WormBase)
+    reviewed_on: '2026-10-29'
+    sha256: 8b81e5b07fab06e6aef47ae5a9afc7652a8b6fdb0702ab659db49c4e100925dd
+  # Multi-species ascomycete phenotypes, taxonless.
+  - id: obo_apo
+    parser: obo
+    prefix: 'APO'
+    url: https://purl.obolibrary.org/obo/apo.obo
+    path: raw/obo/apo.obo
+    category: biolink:PhenotypicFeature
+    taxa: []
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Ascomycete Phenotype Ontology (SGD)
+    reviewed_on: '2026-10-29'
+    sha256: 962077cc2eb232b901dd9411ce12427b79c1b0fe507d70703bf2aae3e93bca05
+  # Multi-species plant traits, taxonless.
+  - id: obo_to
+    parser: obo
+    prefix: 'TO'
+    url: https://purl.obolibrary.org/obo/to.obo
+    path: raw/obo/to.obo
+    category: biolink:PhenotypicFeature
+    taxa: []
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Plant Trait Ontology (Planteome)
+    reviewed_on: '2026-10-29'
+    sha256: e8c8ca6304cf51118605d356a02ec13213f205f5df747bc022df17c23ce8137a
+  # Medical actions; Biolink procedure.
+  - id: obo_maxo
+    parser: obo
+    prefix: 'MAXO'
+    url: https://purl.obolibrary.org/obo/maxo.obo
+    path: raw/obo/maxo.obo
+    category: biolink:Procedure
+    taxa: []
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Medical Action Ontology (Monarch Initiative)
+    reviewed_on: '2026-10-29'
+    sha256: 005178e62f2b3a3a173bd10f38b4538d4252b9f6c309574113671469826c60d8
+  # Human developmental stages.
+  - id: obo_hsapdv
+    parser: obo
+    prefix: 'HsapDv'
+    url: https://purl.obolibrary.org/obo/hsapdv.obo
+    path: raw/obo/hsapdv.obo
+    category: biolink:LifeStage
+    taxa: [NCBITaxon:9606]
+    license: CC-BY-3.0
+    license_url: https://creativecommons.org/licenses/by/3.0/
+    attribution: Human Developmental Stages ontology
+    reviewed_on: '2026-10-29'
+    sha256: 2fd1c669eb8c96a90ed67ae66603ac1322709832f4d0c23de8bb4a59e8741da9
+  # Mouse developmental stages.
+  - id: obo_mmusdv
+    parser: obo
+    prefix: 'MmusDv'
+    url: https://purl.obolibrary.org/obo/mmusdv.obo
+    path: raw/obo/mmusdv.obo
+    category: biolink:LifeStage
+    taxa: [NCBITaxon:10090]
+    license: CC-BY-3.0
+    license_url: https://creativecommons.org/licenses/by/3.0/
+    attribution: Mouse Developmental Stages ontology
+    reviewed_on: '2026-10-29'
+    sha256: f5a40acade829b6b62d4a07f8e273d69e5b502a7b90ebb97628a9059d14ffd8e
+  # Own-prefix filter keeps ZFS stages; bundled ZFA anatomy is dropped.
+  - id: obo_zfs
+    parser: obo
+    prefix: 'ZFS'
+    url: https://purl.obolibrary.org/obo/zfs.obo
+    path: raw/obo/zfs.obo
+    category: biolink:LifeStage
+    taxa: [NCBITaxon:7955]
+    license: CC-BY-3.0
+    license_url: https://creativecommons.org/licenses/by/3.0/
+    attribution: Zebrafish Developmental Stages ontology (ZFIN)
+    reviewed_on: '2026-10-29'
+    sha256: ae9794b9b0adfd154517cc38bcfdb5426f8b24232420ba77e0a2e1eff5d409ef
+  # Drosophila developmental stages.
+  - id: obo_fbdv
+    parser: obo
+    prefix: 'FBdv'
+    url: https://purl.obolibrary.org/obo/fbdv.obo
+    path: raw/obo/fbdv.obo
+    category: biolink:LifeStage
+    taxa: [NCBITaxon:7227]
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Drosophila Development Ontology (FlyBase)
+    reviewed_on: '2026-10-29'
+    sha256: aa73a2292fee823861214f0cbc33fcbe5bd094a83aa36e16d826e63ccd682637
+  # C. elegans life stages.
+  - id: obo_wbls
+    parser: obo
+    prefix: 'WBls'
+    url: https://purl.obolibrary.org/obo/wbls.obo
+    path: raw/obo/wbls.obo
+    category: biolink:LifeStage
+    taxa: [NCBITaxon:6239]
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: C. elegans Development Ontology (WormBase)
+    reviewed_on: '2026-10-29'
+    sha256: e969ae09c292339212116087260fc9c7ae12bda1c727e1dbc48b11a6605b92b4
+  # Protein modifications; PURL redirects to PSI-MOD.obo.
+  - id: obo_mod
+    parser: obo
+    prefix: 'MOD'
+    url: https://purl.obolibrary.org/obo/mod.obo
+    path: raw/obo/mod.obo
+    category: biolink:PosttranslationalModification
+    taxa: []
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: PSI-MOD Protein Modification Ontology (HUPO-PSI)
+    reviewed_on: '2026-10-29'
+    sha256: 4f2be91dbbce1ca7fe68f2c72c2403323daeeeede58e8c0c4349e5b9d4281577
+  # Taxonomic ranks.
+  - id: obo_taxrank
+    parser: obo
+    prefix: 'TAXRANK'
+    url: https://purl.obolibrary.org/obo/taxrank.obo
+    path: raw/obo/taxrank.obo
+    category: biolink:TaxonomicRank
+    taxa: []
+    license: CC0-1.0
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    attribution: Taxonomic Rank Vocabulary (Phenoscape)
+    reviewed_on: '2026-10-29'
+    sha256: 8cf42bd61ac683366ddde5018a7900804b8c942636e61f0793de4a289788e7c0
+  # Fungal gross anatomy.
+  - id: obo_fao
+    parser: obo
+    prefix: 'FAO'
+    url: https://purl.obolibrary.org/obo/fao.obo
+    path: raw/obo/fao.obo
+    category: biolink:GrossAnatomicalStructure
+    taxa: []
+    license: CC0-1.0
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    attribution: Fungal Gross Anatomy Ontology
+    reviewed_on: '2026-10-29'
+    sha256: dcacb2306cc33c5ee288bf32a3701acf804dd345a232c64b0a41cf52d53ec217
+  # Disease classes; replaces BABEL disease cliques.
+  - id: obo_doid
+    parser: obo
+    prefix: 'DOID'
+    url: https://purl.obolibrary.org/obo/doid.obo
+    path: raw/obo/doid.obo
+    category: biolink:Disease
+    taxa: []
+    license: CC0-1.0
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    attribution: Human Disease Ontology (Disease Ontology project)
+    reviewed_on: '2026-10-29'
+    sha256: 51e717b6b9f5d391f2793f9e16faf9c8629a661ab8f21c3a024458129f182ad2
+  # Disease classes; xrefs stay typed edges, never equivalence.
+  - id: obo_mondo
+    parser: obo
+    prefix: 'MONDO'
+    url: https://purl.obolibrary.org/obo/mondo.obo
+    path: raw/obo/mondo.obo
+    category: biolink:Disease
+    taxa: []
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: Mondo Disease Ontology (Monarch Initiative)
+    reviewed_on: '2026-10-29'
+    sha256: 2631e8e165d41def1a46749adb1ce0a336c8aba7f6bc0978729592cee8fed60b
+# Exclusions are not source declarations and can never produce rows:
+# - GTDB: CC-BY-SA, replaced by NCBI Taxonomy raw data.
+# - GARD: redistribution terms not verified in this review.
+# - HP: custom HPO license, not reviewed as permissive.
+# - GO, CL, UBERON, PO, FBcv: one prefix spans several Biolink classes; needs a per-term
+#   category policy before inclusion.
+# - XPO: Xenopus taxon outside the allowlist. GENO: prefix maps only to genetic inheritance.
+# - UMLS, DrugBank records, HMDB, KEGG, Orphanet and restricted BABEL products:
+#   restricted or noncommercial terms; do not attempt prefix-only filtering.

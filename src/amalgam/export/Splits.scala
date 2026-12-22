@@ -12,6 +12,9 @@ object Splits {
 
   def isValid(name: String): Boolean = name != null && name.matches(Valid)
 
+  /** Physical graph filenames may use kebab-case; public HF split identifiers still use isValid. */
+  def isPhysicalValid(name: String): Boolean = name != null && name.matches("[a-z][a-z0-9_-]*")
+
   def name(value: String): String = {
     require(value != null && value.trim.nonEmpty, "split source value must be non-empty")
     val v = value.trim

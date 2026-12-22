@@ -105,7 +105,7 @@ object Parquet {
     val prefix = s"$splitColumn="
     val partitions = os.list(tmpDir).filter(p => os.isDir(p) && p.last.startsWith(prefix)).sortBy(_.last)
     val names = partitions.map(_.last.stripPrefix(prefix))
-    names.foreach(n => require(Splits.isValid(n), s"unsafe split name from partition directory: $n"))
+    names.foreach(n => require(Splits.isPhysicalValid(n), s"unsafe split name from partition directory: $n"))
     os.makeDir.all(destDir)
     partitions.zip(names).foreach { case (dir, name) =>
       val parts = os.list(dir).filter(p => p.last.startsWith("part-") && p.last.endsWith(".parquet")).sortBy(_.last)

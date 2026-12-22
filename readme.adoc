@@ -6,24 +6,24 @@ and typed cross-references organized by Biolink class. It integrates source onto
 their semantics; typed associations are not equivalence assertions.
 
 The Spark/Scala pipeline turns https://github.com/NCATSTranslator/Babel[BABEL] outputs (plus your own ontologies
-and hand-curated manual entries) into a Hugging Face dataset with `cliques` and `crossrefs` subsets, with one
-hard invariant:
+and hand-curated manual entries) into local clique tables and the canonical edge-first int32 graph published on
+Hugging Face, with one hard invariant:
 
 ____
 Within a given *class x taxon scope*, a synonym belongs to exactly *one* CURIE.
 ____
 
-The dataset ships *original strings* with junk filtered out. Normalization (stemming, level keys) is deliberately
-NOT done here — downstream consumers (e.g. Tablassert's fullmap DB) own the real NLP. This codebase contains no
-stemmer.
+The dataset ships *original strings* with junk filtered out. Legacy `cliques` exports use strip-only matching.
+The edge-first `graphRun` export implements Tablassert-compatible Porter2 normalization and L1/L2 keys under
+`config/text.yaml`; it preserves original values and never merges vertices through text normalization.
 
 Source code: https://github.com/SkyeAv/Amalgam[SkyeAv/Amalgam] (public GitHub repository).
 The Scala package and Mill module are `amalgam`; source and test code live under `src/amalgam/` and `test/src/amalgam/`.
 
-Latest published build: https://huggingface.co/datasets/SkyeAv/amalgam[SkyeAv/amalgam] (public HF
-dataset; snapshot `2026jul22`, 138,885,412 cliques). Publish a fresh run with `make publish`.
+Latest published dataset: https://huggingface.co/datasets/SkyeAv/amalgam[SkyeAv/amalgam]. Use the reviewed
+canonical graph conversion, staging, and parent-pinned publication flow below.
 
-== Output
+== Legacy local clique output
 
 `cliques/<class>.parquet`, one row per surviving clique leader, one file/split per Biolink class.
 Split names use snake_case without `biolink:` (`Gene` becomes `gene`, `SmallMolecule` becomes `small_molecule`).
@@ -49,7 +49,7 @@ taxa also move such cliques out of the taxonless merge/arbitration scope into th
 human Ensembl-only genes arbitrate against BABEL-tagged human cliques (the namespace veto still guards merges).
 `validate` checks the cutoff on the shipped parquet.
 
-Beside the data: `run_manifest.json` (local stage metrics), `LICENSE.md` (upstream data terms), and `README.md` — a generated Hugging Face dataset card with
+Beside the data: `run_manifest.json` (local stage metrics), `LICENSE.md` (upstream data terms), and a legacy local `README.md` with
 frontmatter, schema docs, filter summary, and run stats. Pass `--audit` to also emit `conflicts.tsv`
 (arbitration audit) and `merges.tsv` (clique merge audit); they are impractical at BABEL scale, so they
 default off.
@@ -157,28 +157,15 @@ one file per source: `crossrefs/<source>.parquet`, columns
 
 Edges retain source CURIEs, not post-merge leaders; an obsolete term may appear
 only in `crossrefs/`. No crossref is used as a synonym or merge key in the main
-parquet. There are exactly two HF subsets: `cliques` (default) and `crossrefs`.
-If no source contributes edges, `crossrefs` has a schema-bearing zero-row `empty` split.
-Use `streaming=True` for that split; `datasets` rejects zero-row splits in materialized mode:
+parquet. Legacy `run` writes local `cliques` and `crossrefs` subsets only; they are not published to
+`SkyeAv/amalgam`. If no source contributes edges, `crossrefs` has a schema-bearing zero-row `empty` split.
+The public HF dataset contains only the canonical int32 graph documented below. Audit files, local metrics and
+interrupted-write debris stay local.
 
-----
-load_dataset("SkyeAv/amalgam", "cliques", split="gene")
-load_dataset("SkyeAv/amalgam", "crossrefs", split="clinvar")
-----
-
-`publish-hf.sh` validates the card and uploads only its exact declared files, `README.md` and `LICENSE.md`.
-The same commit removes obsolete clique/crossref parquet files and the old single-file layout.
-Audit files, local metrics and interrupted-write debris stay local. Existing runs must be regenerated.
-Run upload-contract tests offline with `uv run --with pyyaml python -m unittest discover -s scripts -p 'test_publish_hf.py'`.
-
-Amalgam code and original compilation rights (selection and arrangement, to the extent protectable)
-are licensed under https://polyformproject.org/licenses/noncommercial/1.0.0[PolyForm Noncommercial 1.0.0].
-See `LICENSE` for the unmodified license and `LICENSING.md` for scope.
-Upstream data is not relicensed; independently available upstream rights remain unchanged.
-The generated `LICENSE.md` preserves upstream terms, including attribution/share-alike and restricted-use resources.
-Previously distributed Apache-2.0 versions retain their existing grants.
-A license notice grants no redistribution rights; confirm authorization before public publication.
-Per-synonym provenance is not exported, so dropping restricted-prefix leaders alone cannot establish compliance.
+The complete final Amalgam metaontology graph is licensed under
+https://polyformproject.org/licenses/noncommercial/1.0.0[PolyForm Noncommercial 1.0.0].
+See `LICENSE` for the unmodified license and `LICENSING.md` for scope. Required source acknowledgments are
+preserved separately in `NOTICES.md`.
 
 `make run ARGS="crossrefs --out <run> --top 200 --profile wenceslaus"` writes
 `crossref-report/summary.tsv` (edge and distinct-node counts by predicate, source
@@ -191,6 +178,114 @@ The existing BABEL/custom/GTDB ingest cache stays reusable. Additional sources
 are loaded as a small fresh layer each run. A prefix scan rejects overlapping
 core leaders rather than silently creating duplicate CURIEs. Use a new output
 directory for each run; sidecars from old runs are not a source of truth.
+
+== Canonical compact graph
+
+`graphDownload --raw-root <dir>` installs the reviewed raw inputs in `config/sources.yaml`.
+`graphRun --raw-root <dir> --out <fresh-run> --profile wenceslaus` validates them and writes a fresh graph.
+The Biolink model is pinned to 4.4.6 in `config/model.yaml` with an exact SHA-256.
+
+The local schema-version-6 intermediate has five table families: `relations`, `attributes`, `categories`,
+`predicates` and `taxa`, with 31 parquet files plus TSV audits. It is used to prove compact conversion losslessly
+and is never published. There is no nodes or source/licensing parquet. Every vertex has a deterministic full UUIDv5
+under the committed AMALGAM namespace; integer dictionary IDs are lookup keys, not vertex identities.
+
+`relations` stores full subject UUIDs and compact predicate IDs. Ordinary relations store full object UUIDs.
+`has-category` stores null `OBJECT_ID` plus `CATEGORY_ID`; `in-taxon` and `never-in-taxon` store null `OBJECT_ID`
+plus `TAXON_ID`. A TigerGraph loader joins those keys to dictionary `VERTEX_ID` values. Other object columns are
+null exactly as declared in `config/graph.yaml`.
+
+`attributes` stores original name, synonym and definition values with Tablassert-compatible L1/L2 keys.
+`categories` contains 19 rows, `predicates` contains 25 relation and 3 attribute rows, and `taxa` contains the
+first 25 entries from the Tablassert-derived `config/taxa.yaml` allowlist in their declared order. Genes outside
+that set, nonselected taxon vertices and their incident edges are removed. Physical filenames use kebab-case;
+Hugging Face split identifiers use underscores.
+
+`config/ontology.yaml`, `config/transforms.yaml` and `config/text.yaml` pin the vocabulary, exact 59-to-25
+predicate condensation and text policy. `conflicts.tsv` records arbitration losses. Duplicate UUIDs, dangling
+keys, invalid object nullability, missing categories/names and predicate-kind mismatches fail the run.
+The complete final graph ships the unmodified PolyForm Noncommercial 1.0.0 text as `LICENSE.md`; `NOTICES.md`
+preserves required source acknowledgments.
+
+`scripts/graph_provenance_hf.py` validates source/model pins, local intermediate schemas, row counts and the exact
+ordered taxon dictionary before publication. The canonical staging area includes the pinned model, source
+configurations, license and notices.
+
+=== Canonical int32 encoding and publication
+
+`scripts/compact_graph_hf.py` converts and validates the local intermediate, then stages only the canonical
+representation at normal paths. Its 33 parquet files comprise 31 converted tables plus typed vertex and conflict
+audits.
+`vertices/vertices.parquet` assigns one-based int32 IDs in ascending `(KIND, KEY)` order and stores `KIND`, `KEY`,
+`NAME`, and each full UUID as unannotated `fixed_size_binary[16]` in RFC 4122 big-endian order. Decode bytes with
+`uuid.UUID(bytes=value)`. These int32 IDs are dictionary keys, not stable identities.
+
+Compact `SUBJECT_ID`, `OBJECT_ID`, `VERTEX_ID`, and conflict `WINNER_ID` columns are int32 references to
+`vertices.ID`. Null references stay null; predicate, category, and taxon dictionary IDs stay int32. Literal values,
+L1/L2 keys, row order, and Tablassert taxon ranks are unchanged. All compact files use Zstandard level 9.
+
+The converter reads every baseline and compact row to prove equivalence before writing `manifest.json` with
+`lossless: true`. Size accounting includes the baseline's 31 parquet files plus `vertex-ids.tsv` and
+`conflicts.tsv`, compared with all 33 compact parquet files. Staging refuses a result that is not smaller.
+The corrected schema-6 baseline totals 7,962,705,449 bytes including both TSV audits; the published compact payload is
+4,235,688,222 bytes, a 3,727,017,227-byte (46.805916%) reduction. The canonical dataset is `SkyeAv/amalgam`
+revision `472e32d3399758f2e50e1cb9350524aa3a9b4f4a`; it contains no schema-6, `compact_`, or `compact/` artifacts.
+Full conversion builds global in-memory indexes; run it on wenceslaus, not the 30GB laptop.
+The TSV reader preserves Spark 4.0.1's literal unquoted backslashes, backslash-escaped quoted fields, and quoted LF
+values. Vertex audit names are checked against baseline `has-name`; dictionary display names are compared with their
+own baseline rows and need not equal vertex audit names. A self-consistent TSV misparse is not accepted as proof of
+equivalence.
+
+[source,sh]
+----
+uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py convert \
+  --root . --baseline out/schema6 --compact out/compact
+uv run --with pyyaml --with pyarrow python scripts/compact_graph_hf.py prepare \
+  --root . --baseline out/schema6 --compact out/compact --staging out/canonical-staging
+uv run --with huggingface_hub --with pyyaml --with pyarrow python scripts/compact_graph_hf.py publish \
+  --root . --baseline out/schema6 --staging out/canonical-staging \
+  --expected-parent <reviewed-current-hf-revision>
+----
+
+The dataset card declares exactly `relations`, `attributes`, `categories`, `predicates`, `taxa`, `vertices`, and
+`conflicts`. There are no `compact_` prefixes or `compact/` paths. Publication uses one parent-pinned atomic commit;
+it replaces legacy parquet paths, deletes old `compact/*` and noncanonical parquet/TSV artifacts, and preserves
+legal/source metadata. The expected parent is mandatory, and any failed validation blocks all mutations. After the
+commit, read-only checks verify uploaded bytes and the absence of noncanonical artifacts.
+
+=== Two-node Spark cluster without sudo
+
+The `wenceslaus-cluster` profile uses a 70-core worker on `wenceslaus`, a 32-core worker on `hypatia`, and three
+32-core executors. Arbitrary inter-host ports are blocked. `scripts/graph-cluster-tunnel.sh` therefore forwards the
+loopback-advertised driver, master, and block managers over SSH; the profile is not valid without that tunnel.
+`wenceslaus` advertises `localhost` and `hypatia` advertises `127.0.0.1`; the distinct Spark host names prevent
+incorrect host-local shuffle reads. The two `wenceslaus` block managers use 17080 and 17081. Reverse forwards occupy
+those ports on `hypatia`, so its block manager advances to 17082, which is forwarded back from `wenceslaus`. No sudo
+or firewall change is required.
+
+Use the official Spark 4.0.1 distribution with the system JDK on both hosts. The Nix JDK on `wenceslaus` fails Hadoop's
+native `UnixSystem.getUsername()` lookup. The host-local service helpers are
+`/users/sgoetz/amalgam/run-spark-master.sh` on `wenceslaus` and `run-spark-worker.sh` on each host. Start the master
+and tunnel on `wenceslaus`, then start one worker on each host, all in separate tmux sessions:
+
+[source,sh]
+----
+tmux new-session -d -s amalgam-spark-master /users/sgoetz/amalgam/run-spark-master.sh
+tmux new-session -d -s amalgam-spark-tunnel scripts/graph-cluster-tunnel.sh
+tmux new-session -d -s amalgam-spark-worker /users/sgoetz/amalgam/run-spark-worker.sh
+----
+
+Raw inputs must be identical at `/users/sgoetz/amalgam/graph/raw` on both hosts. Worker shuffle uses local RAID/SSD
+through `SPARK_LOCAL_DIRS`. Parquet output must be visible at one absolute path on both hosts because the driver
+concatenates worker-written parts. On `wenceslaus`, `/users/sgoetz/amalgam/shared` is an SSHFS mount of
+`hypatia:/15TB_2/sgoetz/amalgam/shared`; on `hypatia`, that same path symlinks to `/15TB_2/sgoetz/amalgam/shared`.
+Use the system OpenSSH binary for SSHFS (`sshfs -o ssh_command=/usr/bin/ssh ...`).
+
+After source changes, run `make assembly` and copy `out/cluster/assembly.dest/out.jar` to
+`/users/sgoetz/amalgam/out.jar`. `/users/sgoetz/amalgam/run-graph-cluster.sh` runs the full graph with
+`spark-submit`, the identical raw paths, and the shared output path. Keep the driver at 32 GB; executor memory is
+40 GB to fit current `hypatia` capacity. Restart the `hypatia` worker after a master restart because worker
+reconnection switches from the tunnel address to the master's advertised hostname.
 
 === Merge execution and benchmarking
 

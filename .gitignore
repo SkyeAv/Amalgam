@@ -1,6 +1,9 @@
 /out/
 /data/
+/node_modules/
 /.bsp/
 /.metals/
+__pycache__/
+*.pyc
 
 .ralph/

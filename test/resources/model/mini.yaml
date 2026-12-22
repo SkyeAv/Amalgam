@@ -1,0 +1,28 @@
+name: mini
+version: 1.0.0
+classes:
+  entity:
+    description: root
+  named thing:
+    is_a: entity
+  biological entity:
+    is_a: named thing
+  gene:
+    is_a: biological entity
+  organism taxon:
+    is_a: named thing
+  sequence variant:
+    is_a: named thing
+  disease:
+    is_a: named thing
+slots:
+  related to:
+    description: root relation
+  related to at concept level:
+    is_a: related to
+  subclass of:
+    is_a: related to at concept level
+  part of:
+    is_a: related to at concept level
+  name:
+    description: not a predicate

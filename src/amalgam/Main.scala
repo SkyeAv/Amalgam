@@ -6,6 +6,7 @@ import amalgam.ingest.{
   Aria2BulkDownloader,
   ChunkedJdkBulkDownloader,
   FixtureSnapshotProvider,
+  GraphDownload,
   JdkBulkDownloader,
   RemoteSnapshotProvider
 }
@@ -426,6 +427,70 @@ object Main {
       edges.unpersist(blocking = false)
       println(s"crossref report: $report (typed associations; high degree is not proof of error)")
     } finally spark.stop()
+  }
+
+  @main def graphDownload(
+      rawRoot: String = "data",
+      sourcesConfig: String = "config/sources.yaml",
+      downloadConfig: String = "config/download.yaml"
+  ): Unit = {
+    val manifest = config.SourceManifest.load(os.Path(sourcesConfig, os.pwd))
+    val engine = GraphDownload.downloader(Config.loadDownload(os.Path(downloadConfig, os.pwd)))
+    val receipts = GraphDownload.run(manifest, os.Path(rawRoot, os.pwd), engine)
+    println(s"downloaded and verified ${manifest.sources.size} sources; receipts=$receipts")
+  }
+
+  @main def graphRun(
+      rawRoot: String,
+      out: String,
+      sourcesConfig: String = "config/sources.yaml",
+      graphConfig: String = "config/graph.yaml",
+      modelConfig: String = "config/model.yaml",
+      predicateConfig: String = "config/predicates.yaml",
+      ontologyConfig: String = "config/ontology.yaml",
+      transformConfig: String = "config/transforms.yaml",
+      textConfig: String = "config/text.yaml",
+      taxaConfig: String = "config/taxa.yaml",
+      master: Option[String] = None,
+      profile: Option[String] = None
+  ): Unit = {
+    val (sparkMaster, conf) = sparkSettings(profile, master)
+    val spark = SparkSupport.session("amalgam-graph", sparkMaster, conf)
+    try
+      graph.GraphPipeline.run(
+        spark,
+        os.Path(rawRoot, os.pwd),
+        os.Path(out, os.pwd),
+        os.Path(sourcesConfig, os.pwd),
+        os.Path(graphConfig, os.pwd),
+        os.Path(modelConfig, os.pwd),
+        os.Path(predicateConfig, os.pwd),
+        os.Path(ontologyConfig, os.pwd),
+        os.Path(transformConfig, os.pwd),
+        os.Path(textConfig, os.pwd),
+        os.Path(taxaConfig, os.pwd),
+        requireComplete = true
+      )
+    finally spark.stop()
+  }
+
+  @main def inventory(
+      rawRoot: String = "data",
+      sourcesConfig: String = "config/sources.yaml",
+      graphConfig: String = "config/graph.yaml",
+      modelConfig: String = "config/model.yaml",
+      predicateConfig: String = "config/predicates.yaml"
+  ): Unit = {
+    val sources = config.SourceManifest.load(os.Path(sourcesConfig, os.pwd))
+    val graph = config.GraphConfig.load(os.Path(graphConfig, os.pwd))
+    val biolink = model.BiolinkModel.loadPinned(os.Path(modelConfig, os.pwd))
+    val predicates = model.PredicateMap.load(os.Path(predicateConfig, os.pwd), biolink)
+    sources.verifyFiles(os.Path(rawRoot, os.pwd))
+    println(s"verified ${sources.sources.size} licensed raw sources; manifest=${sources.fingerprint}")
+    println(s"validated ${graph.outputs.size} graph output declarations")
+    println(
+      s"Biolink ${biolink.version}: ${biolink.categories.size} categories, ${biolink.predicates.size} predicates, ${predicates.mappings.size} relation mappings"
+    )
   }
 
   def main(args: Array[String]): Unit = mainargs.ParserForMethods(this).runOrExit(args)

@@ -3,9 +3,7 @@ package amalgam
 import amalgam.transform.NameKey
 import utest._
 
-/** Pure match-key tests — no Spark session needed. Only strip/clean: this codebase does no stemming or level keys (real
-  * NLP is downstream's job).
-  */
+/** Pure match-key tests with byte-for-byte Tablassert L1/L2 compatibility vectors. */
 object NameKeySuite extends TestSuite {
 
   val tests = Tests {
@@ -43,6 +41,28 @@ object NameKeySuite extends TestSuite {
       assert(NameKey.clean("''aspirin") == "'aspirin")
       assert(NameKey.clean("  \"Quoted Name\"  ") == "quoted name")
       assert(NameKey.clean(null) == "")
+    }
+
+    test("L1 matches Tablassert normalize_l1") {
+      assert(NameKey.l1("aspirin") == "aspirin")
+      assert(NameKey.l1("oral aspirin") == "aspirin oral")
+      assert(NameKey.l1("gene genes") == "gene")
+      assert(NameKey.l1("pancreatic cancer") == "cancer pancreat")
+      assert(NameKey.l1("tnf-alpha") == "tnf-alpha")
+      assert(NameKey.l1("bcl2") == "bcl2")
+      assert(NameKey.l1("51") == "51")
+      assert(NameKey.l1("ÄTHÉROGENIC") == "äthérogenic")
+      assert(NameKey.l1("\"  Aspirin Oral  \"") == "aspirin oral")
+      assert(NameKey.l1("  aspirin   oral\t") == "aspirin oral")
+      assert(NameKey.l1("\u00a0aspirin\u00a0oral\u00a0") == "aspirin oral")
+      assert(NameKey.l1("") == "")
+    }
+
+    test("L2 filters the normalized L1 key, not the original text") {
+      assert(NameKey.l2FromL1(NameKey.l1("pancreatic cancer")) == "cancerpancreat")
+      assert(NameKey.l2FromL1(NameKey.l1("oral aspirin")) == "aspirinoral")
+      assert(NameKey.l2FromL1(NameKey.l1("tnf-alpha")) == "tnfalpha")
+      assert(NameKey.l2FromL1("äthérogenic") == "throgenic")
     }
 
   }
