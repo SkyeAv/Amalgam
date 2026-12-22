@@ -2,7 +2,7 @@
 //| - com.goyeau::mill-scalafix::0.6.0
 // Amalgam build — Scala 2.13.16 + Spark 4.0.1 (matches the system Spark on PATH).
 // Two modules, one codebase:
-//   ./mill biolinkamalgam.assembly  → local jar, Spark bundled (`java -jar` / `local[*]` runs)
+//   ./mill amalgam.assembly  → local jar, Spark bundled (`java -jar` / `local[*]` runs)
 //   ./mill cluster.assembly  → cluster jar, Spark compile-only (`spark-submit` provides it)
 package build
 
@@ -14,7 +14,7 @@ import scalalib.scalafmt.ScalafmtModule
 // Lint = scalafmt (format) + scalafix (OrganizeImports, RemoveUnused,
 // DisableSyntax; see .scalafix.conf). `make lint` checks both, `make fix`
 // applies both.
-trait BiolinkAmalgamModule extends ScalaModule with ScalafmtModule with ScalafixModule {
+trait AmalgamModule extends ScalaModule with ScalafmtModule with ScalafixModule {
 
   def scalaVersion = "2.13.16"
 
@@ -29,13 +29,13 @@ trait BiolinkAmalgamModule extends ScalaModule with ScalafmtModule with Scalafix
     mvn"org.yaml:snakeyaml:2.4"
   )
 
-  def mainClass = Some("biolinkamalgam.Main")
+  def mainClass = Some("amalgam.Main")
 
   // -Wunused feeds scalafix RemoveUnused (it reads compiler diagnostics).
   def scalacOptions = Seq("-deprecation", "-feature", "-Wunused:imports,privates,locals,implicits")
 }
 
-object biolinkamalgam extends BiolinkAmalgamModule {
+object amalgam extends AmalgamModule {
   def mvnDeps = commonDeps ++ sparkDeps
 
   // The Spark-bundled assembly exceeds 65535 zip entries; the prepended shell
@@ -47,7 +47,7 @@ object biolinkamalgam extends BiolinkAmalgamModule {
     // moduleDir inherits the outer override, so sources resolve to test/src as-is.
 
     // Tests are offline by construction: FixtureSnapshotProvider throws on non-local
-    // paths. BIOLINKAMALGAM_SPARK_MASTER is intentionally unset here — ClusterSuite only runs
+    // paths. AMALGAM_SPARK_MASTER is intentionally unset here — ClusterSuite only runs
     // via `make test-cluster`, which sets it.
     def forkEnv = Map("SPARK_LOCAL_IP" -> "127.0.0.1")
 
@@ -56,7 +56,7 @@ object biolinkamalgam extends BiolinkAmalgamModule {
   }
 }
 
-object cluster extends BiolinkAmalgamModule {
+object cluster extends AmalgamModule {
   def mvnDeps = commonDeps
 
   // Compile-only ("provided"): present on the compile classpath, excluded from

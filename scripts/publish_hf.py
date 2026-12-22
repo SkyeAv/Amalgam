@@ -52,7 +52,7 @@ def publish(out, repo, api):
         repo_type="dataset",
         allow_patterns=files,
         # Replace obsolete data in the same commit; unrelated Hub files are untouched.
-        delete_patterns=["biolinkamalgam.parquet", "crossrefs.parquet", "cliques/*.parquet", "crossrefs/*.parquet"],
+        delete_patterns=["amalgam.parquet", "crossrefs.parquet", "cliques/*.parquet", "crossrefs/*.parquet"],
         commit_message="Publish Amalgam build",
     )
 

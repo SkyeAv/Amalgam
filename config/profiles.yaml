@@ -29,7 +29,7 @@ profiles:
     spark.sql.adaptive.enabled: "true"
     spark.sql.adaptive.coalescePartitions.enabled: "true"
     spark.sql.files.maxPartitionBytes: "256m"
-    spark.local.dir: "/home/sgoetz/spark-local-biolinkamalgam" # /home has 324G free; /local_raid1 runs at 98%
+    spark.local.dir: "/home/sgoetz/spark-local-amalgam" # /home has 324G free; /local_raid1 runs at 98%
     spark.memory.fraction: "0.7"
 
   # Example remote standalone cluster (not used by default):
@@ -44,14 +44,14 @@ profiles:
     # Two-node standalone cluster (no sudo, fat jars only): master + 64-core
     # worker on wenceslaus, 36-core worker on hypatia. Per-node Spark scratch
     # via SPARK_LOCAL_DIRS at worker launch (conf spark.local.dir would be
-    # cluster-wide). Data parity path: /users/sgoetz/biolinkamalgam/cache/2026jul22
+    # cluster-wide). Data parity path: /users/sgoetz/amalgam/cache/2026jul22
     # exists on BOTH hosts (local disk on wenceslaus, NFS on hypatia) — rsync it
     # after every cache rebuild.
     master: "spark://wenceslaus:7077"
     spark.driver.memory: "140g"
     spark.driver.host: "wenceslaus"
     spark.driver.bindAddress: "0.0.0.0"
-    spark.jars: "/users/sgoetz/biolinkamalgam/out.jar"
+    spark.jars: "/users/sgoetz/amalgam/out.jar"
     spark.executor.memory: "70g"
     spark.executor.cores: "32"
     spark.cores.max: "96"

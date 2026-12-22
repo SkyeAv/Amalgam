@@ -6,7 +6,7 @@ setup:
 
 # Build the local jar (Spark bundled) for `java -jar` / local[*] runs.
 build:
-	./mill biolinkamalgam.assembly
+	./mill amalgam.assembly
 
 # Build the cluster jar (Spark provided) for spark-submit.
 assembly:
@@ -16,7 +16,7 @@ assembly:
 # throws on any non-local path, so no test can download anything.
 test:
 	uv run --with pyyaml python -m unittest discover -s scripts -p 'test_publish_hf.py'
-	./mill -j 0 biolinkamalgam.test
+	./mill -j 0 amalgam.test
 
 # Start the local Spark master+worker, wait for registration, run ClusterSuite
 # against spark://127.0.0.1:7077, then stop what we started (trap-guarded).
@@ -25,11 +25,11 @@ test-cluster:
 
 # Run the benchmark harness on the fixed small slice.
 bench:
-	./mill biolinkamalgam.run bench --out bench/history
+	./mill amalgam.run bench --out bench/history
 
 # Run the pipeline locally: make run ARGS="run --babel <dir> --out out/"
 run:
-	./mill biolinkamalgam.run $(ARGS)
+	./mill amalgam.run $(ARGS)
 
 # Format all Scala sources.
 fmt:

@@ -5,6 +5,6 @@ set -eu
 OUT="${1:?usage: validate-run.sh <run-out-dir>}"
 shift || true
 cd "$(dirname "$0")/.."
-JAR=out/biolinkamalgam/assembly.dest/out.jar
-[ -f "$JAR" ] || { echo "missing $JAR — run: ./mill biolinkamalgam.assembly" >&2; exit 1; }
+JAR=out/amalgam/assembly.dest/out.jar
+[ -f "$JAR" ] || { echo "missing $JAR — run: ./mill amalgam.assembly" >&2; exit 1; }
 exec java ${JAVA_OPTS:-} -jar "$JAR" validate --out "$OUT" "$@"
